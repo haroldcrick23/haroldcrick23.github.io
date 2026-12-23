@@ -30,24 +30,27 @@
 <!-- ============================================================
      YOUR VIDEOS
      One line each. Delete a line to remove a video.
+     To add one, put the .mp4 and a still .jpg in the videos folder,
+     then copy a line and change the two file names.
      Add class="tall" to an upright 9:16 video.
+     The aria-label isn't shown. Screen readers read it aloud.
      ============================================================ -->
 <main id="stage">
-  <video data-youtube="ktwkqKr1EIg" poster="https://i.ytimg.com/vi/ktwkqKr1EIg/maxres2.jpg" aria-label="Bike3"></video>
-  <video class="tall" data-youtube="BCByjAeW7f4" poster="https://i.ytimg.com/vi/BCByjAeW7f4/oar2.jpg" aria-label="Bike2"></video>
-  <video data-youtube="-wqqaHdMARo" poster="https://i.ytimg.com/vi/-wqqaHdMARo/maxres2.jpg" aria-label="Bike1"></video>
-  <video data-youtube="7N1EQVpJrho" poster="https://i.ytimg.com/vi/7N1EQVpJrho/maxres2.jpg" aria-label="eurosummer"></video>
-  <video data-youtube="iNDp8-xZ0Jg" poster="https://i.ytimg.com/vi/iNDp8-xZ0Jg/maxres2.jpg" aria-label="jaco, costa rica"></video>
-  <video data-youtube="nwfgOX5gHcI" poster="https://i.ytimg.com/vi/nwfgOX5gHcI/maxres2.jpg" aria-label="114"></video>
-  <video data-youtube="WkTUKRJG-f0" poster="https://i.ytimg.com/vi/WkTUKRJG-f0/maxres2.jpg" aria-label="japan (cherry blossoms)"></video>
-  <video data-youtube="Yz0sBnPRgyU" poster="https://i.ytimg.com/vi/Yz0sBnPRgyU/maxres2.jpg" aria-label="tokyo, japan (trains)"></video>
-  <video data-youtube="xuj_HXEzxgw" poster="https://i.ytimg.com/vi/xuj_HXEzxgw/maxres2.jpg" aria-label="ha giang, vietnam"></video>
-  <video data-youtube="AX-gLT_MWGI" poster="https://i.ytimg.com/vi/AX-gLT_MWGI/maxres2.jpg" aria-label="okinawa, japan"></video>
-  <video data-youtube="pxURYrMW1jI" poster="https://i.ytimg.com/vi/pxURYrMW1jI/maxres2.jpg" aria-label="kobe, japan"></video>
-  <video data-youtube="BnVBtHBkZk4" poster="https://i.ytimg.com/vi/BnVBtHBkZk4/maxres2.jpg" aria-label="bangkok, thailand"></video>
-  <video data-youtube="sNgucH0mXRA" poster="https://i.ytimg.com/vi/sNgucH0mXRA/maxres2.jpg" aria-label="taipei, taiwan"></video>
-  <video data-youtube="VSDYM8m1oDA" poster="https://i.ytimg.com/vi/VSDYM8m1oDA/maxres2.jpg" aria-label="Teardrops on my Guitar - Taylor Swift (AIM Music Video)"></video>
-  <video data-youtube="Bpr_R-G0pXI" poster="https://i.ytimg.com/vi/Bpr_R-G0pXI/maxres2.jpg" aria-label="The Pointe"></video>
+  <video src="videos/bike3.mp4" poster="videos/bike3.jpg" preload="none" aria-label="Bike3"></video>
+  <video class="tall" src="videos/bike2.mp4" poster="videos/bike2.jpg" preload="none" aria-label="Bike2"></video>
+  <video src="videos/bike1.mp4" poster="videos/bike1.jpg" preload="none" aria-label="Bike1"></video>
+  <video src="videos/eurosummer.mp4" poster="videos/eurosummer.jpg" preload="none" aria-label="eurosummer"></video>
+  <video src="videos/jaco.mp4" poster="videos/jaco.jpg" preload="none" aria-label="jaco, costa rica"></video>
+  <video src="videos/114.mp4" poster="videos/114.jpg" preload="none" aria-label="114"></video>
+  <video src="videos/cherry-blossoms.mp4" poster="videos/cherry-blossoms.jpg" preload="none" aria-label="japan (cherry blossoms)"></video>
+  <video src="videos/tokyo.mp4" poster="videos/tokyo.jpg" preload="none" aria-label="tokyo, japan (trains)"></video>
+  <video src="videos/ha-giang.mp4" poster="videos/ha-giang.jpg" preload="none" aria-label="ha giang, vietnam"></video>
+  <video src="videos/okinawa.mp4" poster="videos/okinawa.jpg" preload="none" aria-label="okinawa, japan"></video>
+  <video src="videos/kobe.mp4" poster="videos/kobe.jpg" preload="none" aria-label="kobe, japan"></video>
+  <video src="videos/bangkok.mp4" poster="videos/bangkok.jpg" preload="none" aria-label="bangkok, thailand"></video>
+  <video src="videos/taipei.mp4" poster="videos/taipei.jpg" preload="none" aria-label="taipei, taiwan"></video>
+  <video src="videos/teardrops.mp4" poster="videos/teardrops.jpg" preload="none" aria-label="Teardrops on my Guitar"></video>
+  <video src="videos/the-pointe.mp4" poster="videos/the-pointe.jpg" preload="none" aria-label="The Pointe"></video>
 </main>
 
 <script>
@@ -119,7 +122,6 @@ function scramble() {
 
 /* Click to play, click again to pause */
 function toggle(t) {
-  if (!t.el.getAttribute('src')) return void open('https://www.youtube.com/watch?v=' + t.el.dataset.youtube, '_blank', 'noopener');
   t.el.paused ? t.el.play() : t.el.pause();
 }
 
@@ -151,6 +153,7 @@ function stretch(t, side, r, dx, dy) {
 for (const t of tiles) {
   const el = t.el;
   let g = null, z = null;
+  el.addEventListener('pointerenter', () => { el.preload = 'metadata'; });      // get ready to play
   el.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     t.fingers.set(e.pointerId, point(e));

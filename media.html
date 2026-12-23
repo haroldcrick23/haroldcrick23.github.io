@@ -3,558 +3,215 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>James Raymond, media</title>
+<title>James Raymond</title>
 <meta name="description" content="Videos by James Raymond.">
-<link rel="preconnect" href="https://i.ytimg.com">
 <style>
   html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
   body { background: white; color: black; font: 16px/20px Arial, Helvetica, sans-serif; }
-  a { color: inherit; text-decoration: none; }
 
-  .home { position: fixed; top: 23px; left: 20px; z-index: 5000; padding: 0 4px; margin-left: -4px; background: white; }
-  .home:hover, .home:focus-visible { text-decoration: underline; }
+  .back { position: fixed; top: 23px; left: 20px; z-index: 100000; color: inherit; text-decoration: none; }
+  .back::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; background: white; }
+  .back:hover, .back:focus-visible { text-decoration: underline; }
 
   /* The 16:9 space. The script sizes it to fit the window. */
   #stage { position: fixed; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .tile { position: absolute; top: 0; left: 0; }
-  .media {
-    position: absolute; top: 0; left: 0; display: block; overflow: hidden;
-    transform-origin: 0 0; will-change: transform; background: #ddd;
+  video {
+    position: absolute; display: block; object-fit: fill; background: #ddd;
     cursor: grab; touch-action: none; -webkit-touch-callout: none;
   }
-  .media:focus-visible { outline: 3px solid black; outline-offset: 3px; }
-  .media img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; visibility: hidden; }
-  .media img.on { visibility: visible; }
-  .tall .media img { width: 316.05%; left: -108.02%; }
-  .media iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; background: black; }
-
-  /* While a video plays: the border around it is for stretching, the bar is for moving */
-  .ring { display: none; position: absolute; top: 0; left: 0; touch-action: none; }
-  .bar { display: none; position: absolute; top: 0; left: 0; box-sizing: border-box; background: white; cursor: grab; touch-action: none; justify-content: space-between; gap: 12px; }
-  .playing .ring { display: block; }
-  .playing .bar { display: flex; }
-  .bar span, #label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .bar button { flex: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-  .bar button:hover, .bar button:focus-visible { text-decoration: underline; }
-
-  #label { position: absolute; top: 0; left: 0; z-index: 4000; padding: 0 4px; background: white; pointer-events: none; visibility: hidden; }
-
-  .busy, .busy * { cursor: inherit !important; }
-  .busy iframe { pointer-events: none; }
+  video:focus { outline: none; }
+  video:focus-visible { outline: 3px solid black; outline-offset: 3px; }
 </style>
 </head>
 <body>
 
-<a class="home" href="index.html">James Raymond</a>
+<a class="back" href="index.html">Back</a>
 
 <!-- ============================================================
      YOUR VIDEOS
-     One line each. To add a video, copy a line and change the
-     YouTube link and the title. For a Short, use its /shorts/ link.
+     One line each. Delete a line to remove a video.
+     Add class="tall" to an upright 9:16 video.
      ============================================================ -->
 <main id="stage">
-  <a href="https://www.youtube.com/watch?v=ktwkqKr1EIg">Bike3</a>
-  <a href="https://www.youtube.com/shorts/BCByjAeW7f4">Bike2</a>
-  <a href="https://www.youtube.com/watch?v=-wqqaHdMARo">Bike1</a>
-  <a href="https://www.youtube.com/watch?v=7N1EQVpJrho">eurosummer</a>
-  <a href="https://www.youtube.com/watch?v=iNDp8-xZ0Jg">jaco, costa rica</a>
-  <a href="https://www.youtube.com/watch?v=nwfgOX5gHcI">114</a>
-  <a href="https://www.youtube.com/watch?v=WkTUKRJG-f0">japan (cherry blossoms)</a>
-  <a href="https://www.youtube.com/watch?v=Yz0sBnPRgyU">tokyo, japan (trains)</a>
-  <a href="https://www.youtube.com/watch?v=xuj_HXEzxgw">ha giang, vietnam</a>
-  <a href="https://www.youtube.com/watch?v=AX-gLT_MWGI">okinawa, japan</a>
-  <a href="https://www.youtube.com/watch?v=pxURYrMW1jI">kobe, japan</a>
-  <a href="https://www.youtube.com/watch?v=BnVBtHBkZk4">bangkok, thailand</a>
-  <a href="https://www.youtube.com/watch?v=sNgucH0mXRA">taipei, taiwan</a>
-  <a href="https://www.youtube.com/watch?v=VSDYM8m1oDA">Teardrops on my Guitar - Taylor Swift (AIM Music Video)</a>
-  <a href="https://www.youtube.com/watch?v=Bpr_R-G0pXI">The Pointe</a>
+  <video data-youtube="ktwkqKr1EIg" poster="https://i.ytimg.com/vi/ktwkqKr1EIg/maxres2.jpg" aria-label="Bike3"></video>
+  <video class="tall" data-youtube="BCByjAeW7f4" poster="https://i.ytimg.com/vi/BCByjAeW7f4/oar2.jpg" aria-label="Bike2"></video>
+  <video data-youtube="-wqqaHdMARo" poster="https://i.ytimg.com/vi/-wqqaHdMARo/maxres2.jpg" aria-label="Bike1"></video>
+  <video data-youtube="7N1EQVpJrho" poster="https://i.ytimg.com/vi/7N1EQVpJrho/maxres2.jpg" aria-label="eurosummer"></video>
+  <video data-youtube="iNDp8-xZ0Jg" poster="https://i.ytimg.com/vi/iNDp8-xZ0Jg/maxres2.jpg" aria-label="jaco, costa rica"></video>
+  <video data-youtube="nwfgOX5gHcI" poster="https://i.ytimg.com/vi/nwfgOX5gHcI/maxres2.jpg" aria-label="114"></video>
+  <video data-youtube="WkTUKRJG-f0" poster="https://i.ytimg.com/vi/WkTUKRJG-f0/maxres2.jpg" aria-label="japan (cherry blossoms)"></video>
+  <video data-youtube="Yz0sBnPRgyU" poster="https://i.ytimg.com/vi/Yz0sBnPRgyU/maxres2.jpg" aria-label="tokyo, japan (trains)"></video>
+  <video data-youtube="xuj_HXEzxgw" poster="https://i.ytimg.com/vi/xuj_HXEzxgw/maxres2.jpg" aria-label="ha giang, vietnam"></video>
+  <video data-youtube="AX-gLT_MWGI" poster="https://i.ytimg.com/vi/AX-gLT_MWGI/maxres2.jpg" aria-label="okinawa, japan"></video>
+  <video data-youtube="pxURYrMW1jI" poster="https://i.ytimg.com/vi/pxURYrMW1jI/maxres2.jpg" aria-label="kobe, japan"></video>
+  <video data-youtube="BnVBtHBkZk4" poster="https://i.ytimg.com/vi/BnVBtHBkZk4/maxres2.jpg" aria-label="bangkok, thailand"></video>
+  <video data-youtube="sNgucH0mXRA" poster="https://i.ytimg.com/vi/sNgucH0mXRA/maxres2.jpg" aria-label="taipei, taiwan"></video>
+  <video data-youtube="VSDYM8m1oDA" poster="https://i.ytimg.com/vi/VSDYM8m1oDA/maxres2.jpg" aria-label="Teardrops on my Guitar - Taylor Swift (AIM Music Video)"></video>
+  <video data-youtube="Bpr_R-G0pXI" poster="https://i.ytimg.com/vi/Bpr_R-G0pXI/maxres2.jpg" aria-label="The Pointe"></video>
 </main>
 
 <script>
-/* ============================================================
-   HOW IT FEELS. Change these numbers.
-   ============================================================ */
-const SPEED   = 26;        // how fast videos drift. 0 = they stay put
-const BREATH  = 0.05;      // how much they swell and shrink. 0 = none
-const CUTS    = [1.2, 5];  // seconds between picture changes, shortest and longest
-const BIGGEST = 4;         // biggest video is this many times wider than the smallest
-const FILL    = 0.62;      // how much of the space the videos cover, 0 to 1
-const BOUNCE  = 0.75;      // how much speed is left after hitting an edge
+/* ---------- Change these numbers ---------- */
+const BIGGEST = 4;     // the biggest video is this many times wider than the smallest
+const FILL    = 0.7;   // how much of the space the videos cover, 0 to 1
 
 
-/* ---------- Set up ---------- */
 const stage = document.getElementById('stage');
-const calmPlease = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-let W = 1600, H = 900, u = 1;           // the space is 1600 x 900 units; u = pixels per unit
-let topZ = 1000;
+let W = 1600, H = 900, u = 1;      // the space is 1600 x 900 units; u = pixels per unit
+let front = 0;
 
-const label = document.createElement('div');
-label.id = 'label';
-
-const tiles = [...stage.querySelectorAll('a')].map((link) => {
-  const url = new URL(link.href);
-  const tall = url.pathname.startsWith('/shorts/');
-  const id = tall ? url.pathname.split('/')[2] : url.searchParams.get('v');
-  const title = link.textContent.trim();
-
-  const el = document.createElement('div');
-  el.className = 'tile' + (tall ? ' tall' : '');
-  const ring = document.createElement('div');
-  ring.className = 'ring';
-  const bar = document.createElement('div');
-  bar.className = 'bar';
-  const name = document.createElement('span');
-  name.textContent = title;
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.textContent = 'close';
-  bar.append(name, close);
-
-  link.className = 'media';
-  link.textContent = '';
-  link.draggable = false;
-  link.setAttribute('aria-label', 'Play ' + title);
-  link.replaceWith(el);
-  el.append(ring, link, bar);
-
-  const t = {
-    id, title, tall, el, ring, bar, media: link, ar: tall ? 9 / 16 : 16 / 9,
-    x: 0, y: 0, w: 100, h: 100, vx: 0, vy: 0,          // place, size, speed
-    qx: 0, qy: 0, ux: 0, uy: 0,                         // squash and stretch
-    calm: 0, heading: rand(0, 6.28), pace: rand(.6, 1.5),
-    f: [rand(.5, 1.1), rand(.5, 1.1), rand(.15, .5)], p: [rand(0, 6), rand(0, 6), rand(0, 6)],
-    imgs: [], shown: 0, nextCut: rand(...CUTS), pointers: new Map(), mode: null, base: [0, 0]
-  };
-  close.addEventListener('click', () => stop(t));
-  close.addEventListener('pointerdown', (e) => e.stopPropagation());
-  return t;
+const tiles = [...document.querySelectorAll('video')].map((el) => {
+  el.playsInline = true;
+  el.preload = 'none';
+  el.disablePictureInPicture = true;
+  el.tabIndex = 0;
+  return { el, ar: el.classList.contains('tall') ? 9 / 16 : 16 / 9, l: 0, t: 0, w: 100, h: 100, fingers: new Map() };
 });
-stage.append(label);
+const MIN = 70;
 
-/* Three stills per video: first the middle one, then the other two */
-function loadStill(t, n) {
-  const img = new Image();
-  const big = stage.clientWidth * devicePixelRatio > 1000;
-  img.alt = '';
-  img.draggable = false;
-  img.onload = () => {
-    if (img.naturalWidth <= 120) { if (n === 2) img.src = `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg`; return; }
-    if (!t.imgs.includes(img)) t.imgs.push(img);
-    if (t.imgs.length === 1) { t.shown = 0; img.className = 'on'; }
-  };
-  img.src = `https://i.ytimg.com/vi/${t.id}/${big ? 'maxres' : 'mq'}${n}.jpg`;
-  t.media.prepend(img);
-}
-
-
-/* ---------- Fit the 16:9 space to the window (9:16 on an upright phone) ---------- */
+/* Fit the 16:9 space to the window (9:16 on an upright phone) */
 function fit() {
-  const vw = innerWidth, vh = innerHeight, upright = vh > vw;
-  const nW = upright ? 900 : 1600, nH = upright ? 1600 : 900;
-  for (const t of tiles) { t.x *= nW / W; t.y *= nH / H; }
+  const upright = innerHeight > innerWidth, nW = upright ? 900 : 1600, nH = upright ? 1600 : 900;
+  for (const t of tiles) {
+    const x = (t.l + t.w / 2) * nW / W, y = (t.t + t.h / 2) * nH / H;
+    t.w = Math.min(t.w, nW); t.h = Math.min(t.h, nH);
+    t.l = clamp(x - t.w / 2, 0, nW - t.w); t.t = clamp(y - t.h / 2, 0, nH - t.h);
+  }
   W = nW; H = nH;
-  u = Math.min(vw / W, vh / H);
+  u = Math.min(innerWidth / W, innerHeight / H);
   Object.assign(stage.style, {
     width: W * u + 'px', height: H * u + 'px',
-    left: (vw - W * u) / 2 + 'px', top: (vh - H * u) / 2 + 'px'
+    left: (innerWidth - W * u) / 2 + 'px', top: (innerHeight - H * u) / 2 + 'px'
   });
-  for (const t of tiles) { limit(t); t.base = [0, 0]; }
+  tiles.forEach(draw);
 }
-const maxW = () => W - 28 / u, maxH = () => H - 44 / u;
-function limit(t) {
-  const min = Math.max(W, H) * .045;
-  t.w = clamp(t.w, min, maxW());
-  t.h = clamp(t.h, min, maxH());
-}
-
-
-/* ---------- Scramble ---------- */
-function scramble() {
-  const n = tiles.length;
-  const widths = tiles.map((_, i) => BIGGEST ** -(i / Math.max(1, n - 1)));
-  const total = widths.reduce((s, w) => s + w * w * 9 / 16, 0);
-  const k = Math.min(Math.sqrt(FILL * W * H / total), Math.max(W, H) * .4);
-  const order = tiles.slice().sort(() => Math.random() - .5);
-  const placed = [];
-  order.forEach((t, i) => {
-    const area = (widths[i] * k) ** 2 * 9 / 16;
-    t.w = Math.sqrt(area * t.ar);
-    t.h = t.w / t.ar;
-    limit(t);
-    let best = Infinity;
-    for (let c = 0; c < 140; c++) {
-      const x = rand(t.w / 2, W - t.w / 2), y = rand(t.h / 2, H - t.h / 2);
-      let score = Math.random() * .04;
-      for (const o of placed) {
-        const ox = (t.w + o.w) / 2 - Math.abs(x - o.x), oy = (t.h + o.h) / 2 - Math.abs(y - o.y);
-        if (ox > 0 && oy > 0) score += ox * oy / Math.min(t.w * t.h, o.w * o.h);
-      }
-      if (score < best) { best = score; t.x = x; t.y = y; }
-    }
-    placed.push(t);
-  });
-  stack();
-}
-
-/* Smaller videos always sit in front of bigger ones, so nothing gets lost */
-function stack() {
-  tiles.slice().sort((a, b) => b.w * b.h - a.w * a.h).forEach((t, i) => {
-    if (!t.mode && !t.playing) t.el.style.zIndex = i + 1;
-  });
-}
-
-
-/* ---------- Every frame ---------- */
-/* Where a video is right now, including breathing, squash, and being pushed into an edge */
-function shape(t) {
-  let w = t.w * (1 + t.qx + BREATH * t.calm * Math.sin(now * t.f[0] + t.p[0]));
-  let h = t.h * (1 + t.qy + BREATH * t.calm * Math.sin(now * t.f[1] + t.p[1]));
-  let l = t.x - w / 2, y = t.y - h / 2;
-  if (t.mode === 'move' && !t.playing) {
-    const left = Math.max(0, -l), right = Math.max(0, l + w - W);
-    const up = Math.max(0, -y), down = Math.max(0, y + h - H);
-    const nw = Math.max(w * .25, w - left - right), nh = Math.max(h * .25, h - up - down);
-    const bw = nw * (1 + .4 * (1 - nh / h)), bh = nh * (1 + .4 * (1 - nw / w));
-    l = left ? 0 : right ? W - bw : l + (w - bw) / 2;
-    y = up ? 0 : down ? H - bh : y + (h - bh) / 2;
-    w = bw; h = bh;
-  }
-  w = Math.min(w, W); h = Math.min(h, H);
-  return { l: clamp(l, 0, W - w), t: clamp(y, 0, H - h), w, h };
-}
-
-let now = 0, last = 0;
-function frame(ms) {
-  const dt = Math.min(.033, (ms - last) / 1000 || .016);
-  last = ms;
-  now += dt;
-
-  /* Videos that overlap too much nudge each other apart */
-  for (let i = 0; i < tiles.length; i++) for (let j = i + 1; j < tiles.length; j++) {
-    const a = tiles[i], b = tiles[j];
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const ox = (a.w + b.w) / 2 - Math.abs(dx) - .22 * Math.min(a.w, b.w);
-    const oy = (a.h + b.h) / 2 - Math.abs(dy) - .22 * Math.min(a.h, b.h);
-    if (ox <= 0 || oy <= 0) continue;
-    const d = Math.hypot(dx, dy) || 1, push = Math.min(ox, oy, 160) * 2.6 * dt;
-    const ma = a.w * a.h, mb = b.w * b.h;
-    const fixedA = a.mode || a.playing, fixedB = b.mode || b.playing;
-    const sa = fixedA ? 0 : fixedB ? 1 : 2 * mb / (ma + mb), sb = fixedB ? 0 : fixedA ? 1 : 2 * ma / (ma + mb);
-    a.vx -= dx / d * push * sa; a.vy -= dy / d * push * sa;
-    b.vx += dx / d * push * sb; b.vy += dy / d * push * sb;
-  }
-
-  let named = null;
-  for (const t of tiles) {
-    if (t.flung && Math.hypot(t.vx, t.vy) < 90) t.flung = false;
-    const watched = !t.flung && t.hover || t.media === document.activeElement && t.media.matches(':focus-visible');
-    const still = t.mode || t.playing;
-    t.calm += ((still || watched || calmPlease ? 0 : 1) - t.calm) * (1 - Math.exp(-dt * 5));
-
-    if (!still) {
-      if (watched) { t.vx *= Math.exp(-9 * dt); t.vy *= Math.exp(-9 * dt); }
-      else {
-        const s = calmPlease ? 0 : SPEED * t.pace, ease = 1 - Math.exp(-dt * .9);
-        t.heading += Math.sin(now * t.f[2] + t.p[2]) * .5 * dt;
-        t.vx += (Math.cos(t.heading) * s - t.vx) * ease;
-        t.vy += (Math.sin(t.heading) * s - t.vy) * ease;
-      }
-      t.x += t.vx * dt; t.y += t.vy * dt;
-      const r = shapeSize(t);
-      if (t.x < r.w / 2 && t.vx <= 0 || t.x > W - r.w / 2 && t.vx >= 0) hit(t, 'x');
-      if (t.y < r.h / 2 && t.vy <= 0 || t.y > H - r.h / 2 && t.vy >= 0) hit(t, 'y');
-      t.x = clamp(t.x, r.w / 2, Math.max(r.w / 2, W - r.w / 2));
-      t.y = clamp(t.y, r.h / 2, Math.max(r.h / 2, H - r.h / 2));
-    } else if (t.playing) {
-      /* keep the bar and the stretch border inside the space */
-      const m = 14 / u, ease = t.mode ? 1 : 1 - Math.exp(-dt * 10);
-      t.x += (clamp(t.x, t.w / 2 + m, W - t.w / 2 - m) - t.x) * ease;
-      t.y += (clamp(t.y, t.h / 2 + 30 / u, H - t.h / 2 - m) - t.y) * ease;
-    }
-
-    /* Jelly: stretch along the direction of travel, spring back */
-    let gx = 0, gy = 0;
-    if (t.mode === 'move' && !t.playing && !calmPlease) {
-      const sx = Math.min(1, Math.abs(t.vx) / 3500), sy = Math.min(1, Math.abs(t.vy) / 3500);
-      gx = .22 * (sx - sy); gy = -gx;
-    }
-    if (t.mode === 'size' || t.mode === 'pinch' || t.playing) { t.qx = t.qy = t.ux = t.uy = 0; }
-    t.ux += (-230 * (t.qx - gx) - 11 * t.ux) * dt; t.qx = clamp(t.qx + t.ux * dt, -.5, .5);
-    t.uy += (-230 * (t.qy - gy) - 11 * t.uy) * dt; t.qy = clamp(t.qy + t.uy * dt, -.5, .5);
-
-    /* Cut to the next still */
-    if (!t.playing && !calmPlease && now > t.nextCut && t.imgs.length > 1) {
-      t.imgs[t.shown].className = '';
-      t.shown = (t.shown + 1) % t.imgs.length;
-      t.imgs[t.shown].className = 'on';
-      t.nextCut = now + rand(...CUTS);
-    }
-
-    draw(t);
-    if (!t.playing && (t.mode || watched)) named = named && named.mode ? named : t;
-  }
-  drawLabel(named);
-  requestAnimationFrame(frame);
-}
-function shapeSize(t) {
-  return {
-    w: Math.min(W, t.w * (1 + t.qx + BREATH * t.calm * Math.sin(now * t.f[0] + t.p[0]))),
-    h: Math.min(H, t.h * (1 + t.qy + BREATH * t.calm * Math.sin(now * t.f[1] + t.p[1])))
-  };
-}
-
-/* Hitting an edge: bounce and squash */
-function hit(t, axis) {
-  const v = Math.abs(axis === 'x' ? t.vx : t.vy);
-  const kick = v < 60 || calmPlease ? 0 : Math.min(8, v * .005);
-  if (axis === 'x') { t.vx *= -BOUNCE; t.ux -= kick; t.uy += kick * .5; t.heading = Math.PI - t.heading; }
-  else { t.vy *= -BOUNCE; t.uy -= kick; t.ux += kick * .5; t.heading = -t.heading; }
-}
-
 function draw(t) {
-  const r = t.r = shape(t);
-  const w = r.w * u, h = r.h * u;
-  let [bw, bh] = t.base;
-  if (w > bw * 1.3 || w < bw * .7 || h > bh * 1.3 || h < bh * .7) {
-    bw = Math.round(t.w * u); bh = Math.round(t.h * u);
-    t.base = [bw, bh];
-    t.media.style.width = bw + 'px'; t.media.style.height = bh + 'px';
-    if (t.frame) fitPlayer(t);
-  }
-  t.media.style.transform = `translate(${r.l * u}px,${r.t * u}px) scale(${w / bw},${h / bh})`;
-  if (t.playing) {
-    t.ring.style.cssText = `transform:translate(${r.l * u - 14}px,${r.t * u - 14}px);width:${w + 28}px;height:${h + 28}px`;
-    const bwid = Math.max(w, 150);
-    t.bar.style.transform = `translate(${clamp(r.l * u, 0, W * u - bwid)}px,${r.t * u - 28}px)`;
-    t.bar.style.width = bwid + 'px';
-  }
-}
-/* The player keeps its own proportions inside, then is stretched to the video's shape */
-function fitPlayer(t) {
-  const [bw, bh] = t.base;
-  const fw = Math.round(Math.max(bw, bh * t.ar, t.tall ? 220 : 340)), fh = Math.round(fw / t.ar);
-  t.frame.style.width = fw + 'px'; t.frame.style.height = fh + 'px';
-  t.frame.style.transform = `scale(${bw / fw},${bh / fh})`;
-}
-function drawLabel(t) {
-  label.style.visibility = t ? 'visible' : 'hidden';
-  if (!t) return;
-  if (label.textContent !== t.title) label.textContent = t.title;
-  const r = t.r, above = r.t * u - 23, below = (r.t + r.h) * u + 3;
-  const y = above >= 0 ? above : below + 20 <= H * u ? below : r.t * u + 3;
-  label.style.maxWidth = Math.max(120, r.w * u) + 'px';
-  label.style.transform = `translate(${clamp(r.l * u - (y > r.t * u && y < below ? -3 : 4), 0, W * u - label.offsetWidth)}px,${y}px)`;
+  Object.assign(t.el.style, { left: t.l * u + 'px', top: t.t * u + 'px', width: t.w * u + 'px', height: t.h * u + 'px' });
 }
 
+/* Scramble: random sizes and places, a new arrangement on every visit */
+function scramble() {
+  const n = tiles.length, widths = tiles.map((_, i) => BIGGEST ** -(i / Math.max(1, n - 1)));
+  const total = widths.reduce((s, w) => s + w * w * 9 / 16, 0);
+  const k = Math.min(Math.sqrt(FILL * W * H / total), Math.max(W, H) * .42);
+  const box = stage.getBoundingClientRect();
+  const back = { l: (0 - box.left) / u, t: (0 - box.top) / u, w: 80 / u, h: 52 / u };   // keep clear of Back
+  const over = (a, b) => Math.max(0, Math.min(a.l + a.w, b.l + b.w) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.t + a.h, b.t + b.h) - Math.max(a.t, b.t));
+  const placed = [];
+  tiles.slice().sort(() => Math.random() - .5).forEach((t, i) => {
+    const area = (widths[i] * k) ** 2 * 9 / 16;
+    t.w = Math.sqrt(area * t.ar); t.h = t.w / t.ar;
+    let best = Infinity, spot;
+    for (let c = 0; c < 200; c++) {
+      const r = { l: rand(0, W - t.w), t: rand(0, H - t.h), w: t.w, h: t.h };
+      let score = Math.random() * .05 + over(r, back) * 9;
+      for (const o of placed) score += over(r, o) / Math.min(t.w * t.h, o.w * o.h);
+      if (score < best) { best = score; spot = r; }
+    }
+    t.l = spot.l; t.t = spot.t;
+    t.el.style.zIndex = ++front;
+    placed.push(t);
+    draw(t);
+  });
+}
 
-/* ---------- Hands: move, throw, stretch, squash, play ---------- */
+/* Click to play, click again to pause */
+function toggle(t) {
+  if (!t.el.getAttribute('src')) return void open('https://www.youtube.com/watch?v=' + t.el.dataset.youtube, '_blank', 'noopener');
+  t.el.paused ? t.el.play() : t.el.pause();
+}
+
 const point = (e) => {
   const b = stage.getBoundingClientRect();
   return { x: (e.clientX - b.left) / u, y: (e.clientY - b.top) / u };
 };
-/* Which edge is the pointer on? The middle moves, an edge stretches, a corner resizes */
+/* The middle moves, a side stretches, a corner resizes */
 function edge(t, e) {
-  if (t.bar.contains(e.target)) return '';
-  const p = point(e), r = t.r, touch = e.pointerType === 'touch' ? 20 : 12;
-  const mx = Math.min(touch / u, r.w * .22), my = Math.min(touch / u, r.h * .22);
-  return (p.y < r.t + my ? 'n' : p.y > r.t + r.h - my ? 's' : '') + (p.x < r.l + mx ? 'w' : p.x > r.l + r.w - mx ? 'e' : '');
+  const p = point(e), reach = (e.pointerType === 'touch' ? 20 : 12) / u;
+  const mx = Math.min(reach, t.w * .22), my = Math.min(reach, t.h * .22);
+  return (p.y < t.t + my ? 'n' : p.y > t.t + t.h - my ? 's' : '') + (p.x < t.l + mx ? 'w' : p.x > t.l + t.w - mx ? 'e' : '');
 }
 const cursors = { '': 'grab', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize', nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize' };
 
-/* Make the size on screen the real size, so nothing jumps when grabbed */
-function settle(t) {
-  const r = t.r;
-  t.x = r.l + r.w / 2; t.y = r.t + r.h / 2; t.w = r.w; t.h = r.h;
-  t.qx = t.qy = t.ux = t.uy = t.calm = 0;
+function stretch(t, side, r, dx, dy) {
+  let w = r.w + (side.includes('e') ? dx : side.includes('w') ? -dx : 0);
+  let h = r.h + (side.includes('s') ? dy : side.includes('n') ? -dy : 0);
+  const roomX = side.includes('w') ? r.l + r.w : W - r.l, roomY = side.includes('n') ? r.t + r.h : H - r.t;
+  if (side.length === 2) {
+    const s = clamp(Math.max(w / r.w, h / r.h), Math.max(MIN / r.w, MIN / r.h), Math.min(roomX / r.w, roomY / r.h));
+    w = r.w * s; h = r.h * s;
+  }
+  t.w = clamp(w, MIN, roomX); t.h = clamp(h, MIN, roomY);
+  t.l = side.includes('w') ? r.l + r.w - t.w : r.l;
+  t.t = side.includes('n') ? r.t + r.h - t.h : r.t;
 }
 
 for (const t of tiles) {
-  t.media.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') t.hover = true; });
-  t.media.addEventListener('pointerleave', () => { t.hover = false; });
-  t.el.addEventListener('pointermove', (e) => {
-    if (!t.mode && e.pointerType !== 'touch' && !t.bar.contains(e.target)) (t.playing ? t.ring : t.media).style.cursor = cursors[edge(t, e)];
-  });
-  t.media.addEventListener('dragstart', (e) => e.preventDefault());
-  t.media.addEventListener('contextmenu', (e) => { if (t.mode) e.preventDefault(); });
-  t.media.addEventListener('click', (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return;      // cmd-click still opens YouTube
-    e.preventDefault();
-    if (e.detail === 0) play(t, true);                     // Enter key
-  });
-
-  t.el.addEventListener('pointerdown', (e) => {
-    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    t.pointers.set(e.pointerId, point(e));
-    t.el.setPointerCapture(e.pointerId);
-    t.el.style.zIndex = ++topZ;
-    if (t.pointers.size === 1) {
-      const side = edge(t, e), p = point(e);
-      settle(t);
-      t.mode = side ? 'size' : 'move';
-      t.grab = { side, p, sx: e.clientX, sy: e.clientY, moved: false, dx: t.x - p.x, dy: t.y - p.y, r: { ...t.r }, trail: [] };
-      t.vx = t.vy = 0; t.flung = false;
-      document.body.className = 'busy';
-      document.body.style.cursor = side ? cursors[side] : 'grabbing';
-    } else if (t.pointers.size === 2) {
-      const [a, b] = t.pointers.values();
-      settle(t);
-      t.mode = 'pinch';
-      t.grab.moved = true;
-      t.pinch = { dx: Math.abs(a.x - b.x), dy: Math.abs(a.y - b.y), w: t.w, h: t.h, ox: t.x - (a.x + b.x) / 2, oy: t.y - (a.y + b.y) / 2 };
+  const el = t.el;
+  let g = null, z = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    t.fingers.set(e.pointerId, point(e));
+    el.setPointerCapture(e.pointerId);
+    el.style.zIndex = ++front;
+    if (t.fingers.size === 1) {
+      g = { side: edge(t, e), p: point(e), sx: e.clientX, sy: e.clientY, r: { l: t.l, t: t.t, w: t.w, h: t.h }, moved: false };
+      if (!g.side) el.style.cursor = 'grabbing';
+    } else if (t.fingers.size === 2) {
+      const [a, b] = t.fingers.values();
+      g.moved = true;
+      z = { dx: Math.abs(a.x - b.x), dy: Math.abs(a.y - b.y), w: t.w, h: t.h, ox: t.l + t.w / 2 - (a.x + b.x) / 2, oy: t.t + t.h / 2 - (a.y + b.y) / 2 };
     }
   });
-
-  t.el.addEventListener('pointermove', (e) => {
-    if (!t.pointers.has(e.pointerId)) return;
-    const p = point(e), g = t.grab;
-    t.pointers.set(e.pointerId, p);
+  el.addEventListener('pointermove', (e) => {
+    if (!t.fingers.has(e.pointerId)) { if (e.pointerType !== 'touch') el.style.cursor = cursors[edge(t, e)]; return; }
+    const p = point(e);
+    t.fingers.set(e.pointerId, p);
     if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 5) g.moved = true;
     if (!g.moved) return;
-
-    if (t.mode === 'move') {
-      t.x = p.x + g.dx; t.y = p.y + g.dy;
-      const s = performance.now();
-      g.trail.push([s, p.x, p.y]);
-      while (g.trail.length > 2 && s - g.trail[0][0] > 90) g.trail.shift();
-      const [s0, x0, y0] = g.trail[0], span = Math.max(16, s - s0) / 1000;
-      t.vx = clamp((p.x - x0) / span, -3200, 3200); t.vy = clamp((p.y - y0) / span, -3200, 3200);
-    }
-    if (t.mode === 'size') stretch(t, p);
-    if (t.mode === 'pinch' && t.pointers.size > 1) {
-      const [a, b] = t.pointers.values(), z = t.pinch, far = 60 / u;
+    if (z && t.fingers.size > 1) {          // two fingers stretch
+      const [a, b] = t.fingers.values(), far = 60 / u;
       if (z.dx > far) t.w = z.w * Math.abs(a.x - b.x) / z.dx;
       if (z.dy > far) t.h = z.h * Math.abs(a.y - b.y) / z.dy;
-      if (z.dx <= far && z.dy <= far) { const s = Math.hypot(a.x - b.x, a.y - b.y) / (Math.hypot(z.dx, z.dy) || 1); t.w = z.w * s; t.h = z.h * s; }
-      limit(t);
-      t.x = clamp((a.x + b.x) / 2 + z.ox, t.w / 2, W - t.w / 2);
-      t.y = clamp((a.y + b.y) / 2 + z.oy, t.h / 2, H - t.h / 2);
+      t.w = clamp(t.w, MIN, W); t.h = clamp(t.h, MIN, H);
+      t.l = clamp((a.x + b.x) / 2 + z.ox - t.w / 2, 0, W - t.w);
+      t.t = clamp((a.y + b.y) / 2 + z.oy - t.h / 2, 0, H - t.h);
+    } else if (z) return;
+    else if (g.side) stretch(t, g.side, g.r, p.x - g.p.x, p.y - g.p.y);
+    else {
+      t.l = clamp(g.r.l + p.x - g.p.x, 0, W - t.w);
+      t.t = clamp(g.r.t + p.y - g.p.y, 0, H - t.h);
     }
+    draw(t);
   });
-
   const up = (e) => {
-    if (!t.pointers.delete(e.pointerId)) return;
-    if (t.pointers.size) return;
-    const g = t.grab, was = t.mode;
-    if (was === 'move' && g.moved && !t.playing) {
-      /* let go: keep the squash, spring off any edge, carry on with the throw */
-      const r = t.r, full = { w: t.w, h: t.h };
-      if (!g.trail.length || performance.now() - g.trail.at(-1)[0] > 90) t.vx = t.vy = 0;
-      t.vx += (Math.max(0, full.w - r.w) * (r.l <= 0 ? 1 : r.l + r.w >= W - .5 ? -1 : 0)) * 5;
-      t.vy += (Math.max(0, full.h - r.h) * (r.t <= 0 ? 1 : r.t + r.h >= H - .5 ? -1 : 0)) * 5;
-      t.qx = r.w / full.w - 1; t.qy = r.h / full.h - 1;
-      t.x = r.l + r.w / 2; t.y = r.t + r.h / 2;
-      if (Math.hypot(t.vx, t.vy) > 60) { t.heading = Math.atan2(t.vy, t.vx); t.flung = true; }
-    } else { t.vx = t.vy = 0; }
-    t.mode = null;
-    if (e.pointerType === 'touch') t.hover = false;
-    document.body.className = ''; document.body.style.cursor = '';
-    if (!g.moved && e.type === 'pointerup' && !t.playing) play(t);
-    stack();
+    if (!t.fingers.delete(e.pointerId) || t.fingers.size) return;
+    el.style.cursor = 'grab';
+    if (!g.moved && e.type === 'pointerup') toggle(t);
+    g = z = null;
   };
-  t.el.addEventListener('pointerup', up);
-  t.el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('contextmenu', (e) => { if (t.fingers.size) e.preventDefault(); });
+  el.addEventListener('ended', () => el.load());      // back to its still picture
 
-  /* Trackpad: two fingers sideways or up and down to stretch, pinch to resize */
-  t.el.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    if (t.mode) return;
-    if (e.ctrlKey) { const s = Math.exp(-e.deltaY * .012); t.w *= s; t.h *= s; }
-    else { t.w *= Math.exp(-e.deltaX * .003); t.h *= Math.exp(e.deltaY * .003); }
-    limit(t);
-    stack();
-  }, { passive: false });
-
-  /* Keyboard: arrows move, shift and arrows stretch */
-  t.media.addEventListener('keydown', (e) => {
+  /* Keyboard: Enter or space plays, arrows move, shift and arrows stretch */
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return toggle(t); }
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!d) return;
     e.preventDefault();
-    if (e.shiftKey) { t.w *= 1 + d[0] * .08; t.h *= 1 - d[1] * .08; limit(t); }
-    else { t.x += d[0] * 30; t.y += d[1] * 30; }
+    if (e.shiftKey) { t.w = clamp(t.w + d[0] * 30, MIN, W - t.l); t.h = clamp(t.h + d[1] * 30, MIN, H - t.t); }
+    else { t.l = clamp(t.l + d[0] * 30, 0, W - t.w); t.t = clamp(t.t + d[1] * 30, 0, H - t.h); }
+    draw(t);
   });
 }
 
-/* Drag an edge or corner; the opposite side stays where it is */
-function stretch(t, p) {
-  const { side, r, p: from } = t.grab, min = Math.max(W, H) * .045;
-  let w = r.w, h = r.h;
-  const roomX = Math.min(maxW(), side.includes('w') ? r.l + r.w : W - r.l), roomY = Math.min(maxH(), side.includes('n') ? r.t + r.h : H - r.t);
-  if (side.includes('e')) w += p.x - from.x;
-  if (side.includes('w')) w -= p.x - from.x;
-  if (side.includes('s')) h += p.y - from.y;
-  if (side.includes('n')) h -= p.y - from.y;
-  if (side.length === 2) {
-    const s = clamp(Math.max(w / r.w, h / r.h), Math.max(min / r.w, min / r.h), Math.min(roomX / r.w, roomY / r.h));
-    w = r.w * s; h = r.h * s;
-  }
-  w = clamp(w, min, roomX); h = clamp(h, min, roomY);
-  t.w = w; t.h = h;
-  t.x = side.includes('w') ? r.l + r.w - w / 2 : r.l + w / 2;
-  t.y = side.includes('n') ? r.t + r.h - h / 2 : r.t + h / 2;
-}
-
-
-/* ---------- Playing ---------- */
-function play(t, byKeyboard) {
-  if (t.playing) return;
-  settle(t);
-  limit(t);
-  t.playing = true;
-  t.hover = false;
-  t.el.classList.add('playing');
-  t.el.style.zIndex = ++topZ;
-  const f = t.frame = document.createElement('iframe');
-  f.title = t.title;
-  f.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
-  f.allowFullscreen = true;
-  f.referrerPolicy = 'strict-origin-when-cross-origin';
-  const from = location.origin.startsWith('http') ? '&origin=' + encodeURIComponent(location.origin) : '';
-  f.src = `https://www.youtube-nocookie.com/embed/${t.id}?autoplay=1&playsinline=1&rel=0&enablejsapi=1${from}`;
-  /* ask the player to report back, so the video floats off again when it ends */
-  let tries = 0;
-  t.ask = setInterval(() => {
-    if (t.heard || ++tries > 40) return clearInterval(t.ask);
-    f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: t.id }), '*');
-  }, 250);
-  t.media.append(f);
-  t.base = [0, 0];
-  if (byKeyboard) t.bar.querySelector('button').focus();
-}
-function stop(t) {
-  if (!t.playing) return;
-  clearInterval(t.ask);
-  const hadFocus = t.el.contains(document.activeElement);
-  t.frame.remove();
-  t.frame = null; t.heard = false; t.playing = false;
-  t.el.classList.remove('playing');
-  t.vx = t.vy = 0;
-  if (hadFocus) t.media.focus({ focusVisible: false });
-  stack();
-}
-addEventListener('message', (e) => {
-  const t = tiles.find((t) => t.frame && t.frame.contentWindow === e.source);
-  if (!t) return;
-  let d; try { d = JSON.parse(e.data); } catch { return; }
-  t.heard = true;
-  if (d.info && d.info.playerState === 0) stop(t);
-});
-addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  const open = tiles.filter((t) => t.playing).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
-  if (open) stop(open);
-});
-
-
-/* ---------- Go ---------- */
 fit();
 scramble();
 addEventListener('resize', fit);
-stage.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
-for (const t of tiles) loadStill(t, 2);
-addEventListener('load', () => { for (const t of tiles) { loadStill(t, 1); loadStill(t, 3); } });
-requestAnimationFrame(frame);
 </script>
 
 </body>

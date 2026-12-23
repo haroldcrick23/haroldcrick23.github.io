@@ -5,18 +5,239 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>eye</title>
 <style>
-  body { margin: 0; background: white; color: black; font: 16px/20px Arial, Helvetica, sans-serif; }
-  .back { position: fixed; top: 23px; left: 20px; z-index: 100000; color: inherit; text-decoration: none; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: white; color: black; font: 16px/20px Arial, Helvetica, sans-serif; }
+  .back { position: fixed; top: 23px; left: 20px; z-index: 10; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
+  /* The 16:9 picture. The script sizes it to fit the window. */
+  #eyes { position: fixed; touch-action: none; background: url(eye/still.webp) center / 100% 100%; }
 </style>
 </head>
 <body>
 
 <a class="back" href="index.html">Back</a>
+<canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll."></canvas>
 
-<main>
-  <!-- eye goes here -->
-</main>
+<script>
+/* ---------- Change these numbers ---------- */
+const SCROLL_PER_BLINK = 420;    // how far you scroll for one full blink, in pixels
+const FASTEST_BLINK    = 0.20;   // seconds, however fast you scroll
+const QUICKNESS        = 20;     // how quickly the eyes catch up with the cursor
+const REACH            = 0.62;   // how far the eyes can turn, in radians
+
+
+const canvas = document.getElementById('eyes');
+const gl = canvas.getContext('webgl2', { antialias: false });
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const VERT = `#version 300 es
+in vec2 a; out vec2 p; void main() { p = a * vec2(1.66, .93375); gl_Position = vec4(a, 0., 1.); }`;
+
+const FRAG = `#version 300 es
+precision highp float; precision highp sampler2DArray;
+in vec2 p; out vec4 o;
+uniform sampler2D face, lens, iris, white, light;
+uniform sampler2DArray lids;
+uniform vec4 box; uniform float state, states, pupil, px, time;
+uniform vec3 edge[64]; uniform float open[24];      // resting lines of the lids; how closed each picture is
+uniform vec2 look[2];                               // sideways and up-down turn of each eye
+const float R = .47, EZ = -.09, IR = .188;
+
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 tone(vec3 x) {
+  x = 1. - exp(-1.45 * max(x, 0.));
+  vec3 y = mix(x * 12.92, 1.055 * pow(max(x, 1e-6), vec3(1. / 2.4)) - .055, step(.0031308, x));
+  return clamp(y + .12 * y * (1. - y) * (2. * y - 1.), 0., 1.);
+}
+float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
+float sphere(vec2 q, vec3 c, float r) { vec2 d = q - c.xy; float h = r * r - dot(d, d); return h > 0. ? c.z + sqrt(h) : -9.; }
+
+/* what the wet surface mirrors: a soft window up and to the left, a big dim panel to the right, the room */
+vec3 room(vec3 d) {
+  vec3 k = normalize(vec3(-3.6, 3.4, 7.)), kx = normalize(cross(vec3(0, 1, 0), k)), ky = cross(k, kx);
+  float f = dot(d, k); vec2 w = vec2(dot(d, kx), dot(d, ky)) / max(f, 1e-3) / .20;
+  float win = f > 0. ? smoothstep(1.06, .94, abs(w.x)) * smoothstep(1.06, .94, abs(w.y)) : 0.;
+  vec3 s = normalize(vec3(4.6, .6, 6.)), sx = normalize(cross(vec3(0, 1, 0), s)), sy = cross(s, sx);
+  float g = dot(d, s); vec2 v = vec2(dot(d, sx), dot(d, sy)) / max(g, 1e-3) / vec2(.27, .34);
+  float pan = g > 0. ? smoothstep(1.15, .7, abs(v.x)) * smoothstep(1.15, .7, abs(v.y)) : 0.;
+  return vec3(1., .985, .95) * win * 34. * (.9 + .1 * w.y) + vec3(.9, .96, 1.) * pan * .8 + vec3(.75, .85, 1.) * (.16 + .22 * smoothstep(-.3, .8, d.y));
+}
+
+vec3 eyeball(vec2 q, int e, vec3 lit, float cover) {
+  vec3 c = vec3(e == 0 ? -1. : 1., 0., EZ);
+  vec2 t = look[e]; float cx = cos(t.x), sx = sin(t.x), cy = cos(t.y), sy = sin(t.y);
+  vec3 F = vec3(sx * cy, sy, cx * cy), X = normalize(vec3(F.z, 0., -F.x)), Y = cross(F, X); mat3 M = mat3(X, Y, F);     // F is where it looks
+  float z0 = sphere(q, c, R);
+  vec3 cc = c + F * .262; float z1 = sphere(q, cc, .254);
+  vec3 h0 = vec3(q, z0) - c, h1 = vec3(q, z1) - c;
+  if (z0 < -8.) h0 = vec3(normalize(q - c.xy) * R, 0.);
+  vec3 a0 = h0 * M, a1 = h1 * M; vec3 n0 = normalize(h0), n1 = z1 > -8. ? normalize(vec3(q, z1) - cc) : n0;
+  float ring = length(a0.xy);
+  float dome = z1 > -8. ? smoothstep(.415, .447, a1.z) : 0.;                       // 1 on the clear dome, 0 on the white
+  vec3 n = normalize(mix(n0, n1, dome));
+  // tiny ripples in the tear film
+  vec2 rp = q * 46.; n = normalize(n + .006 * vec3(noise(rp + 3.) - .5, noise(rp + 17.) - .5, 0.) + (1. - dome) * .035 * vec3(noise(q * 90.) - .5, noise(q * 90. + 9.) - .5, 0.));
+
+  // white of the eye
+  vec3 w = lin(texture(white, vec2(.5 + a0.x / R * .5 * (e == 0 ? 1. : -1.), .5 - a0.y / R * .5)).rgb) * lit * .84;
+  w *= mix(vec3(1.), vec3(.90, .80, .77), smoothstep(.27, .43, abs(q.x - c.x)));
+
+  // iris: bend the line of sight through the dome, land on the iris behind it
+  vec3 col = w;
+  float edge = 0.;
+  if (z1 > -8.) {
+    vec3 d = refract(vec3(0, 0, -1), n1, 1. / 1.336) * M, s = a1; 
+    float k = (.408 - s.z) / min(d.z, -.05); vec3 hit = s + d * k; hit += d * (-(.018 * (1. - clamp(length(hit.xy) / IR, 0., 1.)))) / d.z * -1.;
+    float r = length(hit.xy) / IR; vec2 dir = hit.xy / max(length(hit.xy), 1e-5);
+    float pr = pupil * (1. + .012 * sin(atan(dir.y, dir.x) * 5.) + .008 * sin(atan(dir.y, dir.x) * 9. + 1.));
+    float rr = r < pr ? r / pr * .30 : .30 + (r - pr) / (1. - pr) * .70;                  // the pattern stretches as the pupil opens
+    vec3 ic = lin(texture(iris, .5 + dir * rr * .5 * vec2(e == 0 ? 1. : -1., -1.)).rgb);
+    vec3 L = normalize(vec3(-3.6, 3.4, 7.)) * M;
+    float glow = .80 + .60 * smoothstep(-.35, 1., dot(-L.xy / length(L.xy), dir) * r) ;       // light gathers on the far side
+    ic *= glow * .98; ic *= mix(.62, 1., smoothstep(pr, pr + .16, r));
+    ic *= 1. - .72 * smoothstep(.80, 1.02, r);
+    ic = mix(vec3(.0035, .0035, .004), ic, smoothstep(pr - .035, pr + .045, r));
+    ic *= lit;
+    edge = smoothstep(IR + .016, IR - .020, ring);
+    col = mix(w, ic, edge * dome);
+  }
+  // mirror
+  vec3 rd = reflect(vec3(0, 0, -1), n); float fr = .022 + .978 * pow(1. - clamp(n.z, 0., 1.), 5.);
+  float shade = clamp(dot(lit, vec3(.33)) / .75, 0., 1.); shade = smoothstep(.10, .80, shade);
+  vec3 env = room(rd); 
+  float comb = smoothstep(.36, .60, rd.y) * smoothstep(.42, .70, noise(vec2(rd.x * 38. + rd.y * 7. * sign(q.x - c.x), 2.)));            // lashes seen in the reflection
+  col += env * fr * mix(.025, 1., dome) * mix(.12, 1., shade) * (1. - .85 * comb);
+  return col;
+}
+
+/* between two pictures, slide each one so its lid lands in the same place, then blend */
+float slide(float dx, float y, float b, float bj) {
+  float k = clamp((dx + .58) / 1.16, 0., 1.) * 63.; int i = int(min(floor(k), 62.)); vec3 e = mix(edge[i], edge[i + 1], k - float(i));
+  float up = mix(e.x, e.z, b), lo = mix(e.y, e.z, b), d = y - up;
+  float w = d > 0. ? 1. - smoothstep(.07, .36, d) : clamp((y - lo) / max(up - lo, .012), 0., 1.);
+  return (e.x - e.z) * (b - bj) * w;
+}
+vec4 lid(vec2 uv) {                                                       // colors are premultiplied
+  float i = floor(state), f = state - i, j = min(i + 1., states - 1.); if (f < .002) return texture(lids, vec3(uv, i));
+  float b0 = open[int(i)], b1 = open[int(j)], b = mix(b0, b1, f), left = step(uv.x, .5), H = box.w - box.z;
+  float x = (uv.x - .5 * (1. - left)) * 2.; float dx = left > .5 ? -(mix(-box.y, -box.x, x) + 1.) : mix(box.x, box.y, x) - 1.; float y = box.w - uv.y * H;
+  vec4 A = texture(lids, vec3(uv.x, uv.y - slide(dx, y, b, b0) / H, i)), B = texture(lids, vec3(uv.x, uv.y - slide(dx, y, b, b1) / H, j)); return mix(A, B, f);
+}
+vec3 lit(vec2 uv) { float i = floor(state), f = state - i; vec2 s = clamp(uv, vec2(.004, .012), vec2(.996, .988));
+  vec3 a = texture(light, vec2(s.x, (s.y + i) / states)).rgb, b = texture(light, vec2(s.x, (s.y + min(i + 1., states - 1.)) / states)).rgb; a = mix(a, b, f); return a * a * 2.; }
+
+void main() {
+  vec2 q = p; vec2 fuv = vec2(.5 + q.x / 3.32, .5 - q.y / 1.8675);
+  vec3 c = texture(face, fuv).rgb;
+  float ax = abs(q.x);
+  if (ax > box.x && ax < box.y && q.y > box.z && q.y < box.w) {
+    vec2 b = vec2((q.x < 0. ? q.x + box.y : q.x - box.x) / (box.y - box.x), (box.w - q.y) / (box.w - box.z));
+    vec2 uv = vec2(clamp(b.x, .001, .999) * .5 + (q.x < 0. ? 0. : .5), b.y);
+    vec4 s = lid(uv); vec3 k = s.rgb;
+    if (s.a < .996) {
+      vec3 l = lit(uv); 
+      vec3 e = eyeball(q, q.x < 0. ? 0 : 1, l, s.a);
+      // the thin bead of tears resting on the lower lid
+      float lo = lid(uv + vec2(0., .013)).a - s.a, lo2 = lid(uv + vec2(0., .006)).a - s.a; float bead = smoothstep(.15, .8, lo) * (1. - smoothstep(.2, .9, lo2) * .6);
+      e = mix(e, e * .80 + vec3(.05, .035, .03), bead * .6); e += bead * vec3(1., .98, .95) * (.05 + .85 * pow(noise(vec2(q.x * 34., 4.)), 5.)) * smoothstep(.45, .1, abs(ax - 1.));
+      k += (1. - s.a) * tone(e);
+    }
+    vec2 m = min(b, 1. - b) * vec2(1.16, .88); c = mix(c, k, smoothstep(0., .035, min(m.x, m.y)));
+  }
+  // faint reflection on the lenses
+  float g = texture(lens, fuv).r; vec2 v = vec2(ax - 1.24, q.y + .2);
+  float sw = smoothstep(.10, 0., abs(q.x * .8 + q.y - (q.x < 0. ? -.62 : 1.02))) * .5 + smoothstep(.03, 0., abs(q.x * .8 + q.y - (q.x < 0. ? -.80 : .84))) * .35;
+  c += g * vec3(.62, .85, .80) * (.012 + .040 * sw * smoothstep(-.9, .5, q.y));
+  c = mix(c, c * c * (3. - 2. * c), .30) * vec3(1.005, .985, .97);                // photographic contrast
+  c *= 1. - .22 * dot(q / vec2(1.66, .934), q / vec2(1.66, .934)) * .5;
+  c += (hash(gl_FragCoord.xy + fract(time) * 61.) - .5) * .012;                   // a little film grain
+  o = vec4(c, 1.);
+}`;
+
+function program() {
+  const g = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h);
+    if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h));
+    gl.attachShader(g, h);
+  }
+  gl.linkProgram(g); if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(g));
+  gl.useProgram(g); return g;
+}
+const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name)).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+
+/* ---------- What the visitor does ---------- */
+const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0, vx: 0, vy: 0 };       // where the cursor is, where the eyes are, in picture units
+let scroll = 0, blink = 0, lastScroll = -9e9;                           // whole numbers are open, halves are closed
+
+function point(e) {
+  const r = canvas.getBoundingClientRect();
+  aim.x = ((e.clientX - r.left) / r.width - .5) * 3.32; aim.y = (.5 - (e.clientY - r.top) / r.height) * 1.8675;
+}
+addEventListener('pointermove', point);
+addEventListener('pointerdown', point);
+document.documentElement.addEventListener('pointerleave', () => { aim.x = aim.y = 0; });
+function scrolled(px) { scroll = clamp(scroll + px / SCROLL_PER_BLINK, blink - 1.2, blink + 1.2); lastScroll = performance.now(); }
+addEventListener('wheel', (e) => { e.preventDefault(); scrolled(e.deltaY * (e.deltaMode ? 20 : 1)); }, { passive: false });
+let finger = null;
+addEventListener('touchstart', (e) => { finger = e.touches[0].clientY; }, { passive: true });
+addEventListener('touchmove', (e) => { e.preventDefault(); const y = e.touches[0].clientY; scrolled((finger - y) * 1.6); finger = y; }, { passive: false });
+addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1, PageDown: 1, PageUp: -1, ' ': 1 }[e.key]; if (d) { e.preventDefault(); scroll = Math.round(blink) + d; lastScroll = -9e9; } });
+
+/* ---------- Draw ---------- */
+function size() {
+  const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16, d = Math.min(devicePixelRatio || 1, 2);
+  Object.assign(canvas.style, { width: w + 'px', height: h + 'px', left: (innerWidth - w) / 2 + 'px', top: (innerHeight - h) / 2 + 'px' });
+  if (!gl) return;
+  canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); gl.viewport(0, 0, canvas.width, canvas.height);
+}
+
+(async () => {
+  size(); addEventListener('resize', size);
+  if (!gl) return;                                                      // very old browser: the still picture stays
+  const info = await (await fetch('eye/eye.json')).json(), n = info.states.length;
+  const g = program(), U = (k) => gl.getUniformLocation(g, k);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(g, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(g, 'a'), 2, gl.FLOAT, false, 0, 0);
+  const names = ['face.webp', 'lens.webp', 'iris.webp', 'white.webp', 'light.webp'], all = await Promise.all([...names, ...info.states.map((_, i) => `lid${String(i).padStart(2, '0')}.webp`)].map(picture));
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  names.forEach((k, i) => {
+    gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, all[i]);
+    const mip = i === 2 || i === 3; if (mip) gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (mip && aniso) gl.texParameteri(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.uniform1i(U(k.split('.')[0]), i);
+  });
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture()); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, info.lid[0], info.lid[1], n);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  for (let i = 0; i < n; i++) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, info.lid[0], info.lid[1], 1, gl.RGBA, gl.UNSIGNED_BYTE, all[names.length + i]);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(U('lids'), 5); gl.uniform4f(U('box'), ...info.box); gl.uniform1f(U('states'), n); gl.uniform3fv(U('edge'), info.edge); gl.uniform1fv(U('open'), info.states);
+
+  const at = { state: U('state'), pupil: U('pupil'), time: U('time'), look: U('look') };
+  let last = performance.now(), wide = .34;
+  window.eyes = { aim, eye, get blink() { return blink; }, get state() { return s; } }; let s = 2;
+
+  const frame = (now) => {
+    const dt = Math.min(.04, (now - last) / 1000); last = now;
+    // eyes chase the cursor
+    for (const [k, v] of [['x', 'vx'], ['y', 'vy']]) { eye[v] += (QUICKNESS * QUICKNESS * (aim[k] - eye[k]) - 1.9 * QUICKNESS * eye[v]) * dt; eye[k] += eye[v] * dt; }
+    const jx = .010 * Math.sin(now * .0011) * Math.sin(now * .0037 + 1), jy = .008 * Math.sin(now * .0013 + 2);          // never perfectly still
+    const soft = (a, m) => m * Math.tanh(a / m), dist = 2.5, look = [];
+    for (const ex of [-1, 1]) look.push(soft(Math.atan2(eye.x + jx - ex * .20, dist), REACH), soft(Math.atan2(eye.y + jy, dist * .9), eye.y < 0 ? .36 : .27));
+    // scrolling opens and closes the lids; when it stops they finish opening
+    if (now - lastScroll > 130) scroll = Math.round(scroll);
+    const step = dt / FASTEST_BLINK, to = scroll - blink; blink += clamp(to * Math.min(1, dt * 26), -step, step); if (Math.abs(scroll - blink) < .002) blink = scroll;
+    const phase = blink - Math.floor(blink), shut = Math.pow(Math.sin(Math.PI * phase), 1.15);
+    // the upper lid rides along when the eyes look up or down
+    const ride = clamp(-look[1] * 1.15, -.30, .32), amount = ride + (1 - ride) * shut;
+    let i = 0; while (i < n - 2 && info.states[i + 1] < amount) i++;
+    s = clamp(i + (amount - info.states[i]) / (info.states[i + 1] - info.states[i]), 0, n - 1);
+    wide += (.335 + .012 * Math.sin(now * .0009) + .008 * Math.sin(now * .0023) + .05 * shut - wide) * Math.min(1, dt * 3);
+    gl.uniform1f(at.state, s); gl.uniform1f(at.pupil, wide); gl.uniform1f(at.time, now / 1000 % 64); gl.uniform2fv(at.look, look);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+})();
+</script>
 
 </body>
 </html>

@@ -174,6 +174,8 @@ function point(e) {
   const r = canvas.getBoundingClientRect();
   aim.x = ((e.clientX - r.left) / r.width - .5) * 3.32; aim.y = (.5 - (e.clientY - r.top) / r.height) * 1.8675;
 }
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());      // if the graphics card resets, start again
+canvas.addEventListener('webglcontextrestored', () => location.reload());
 addEventListener('pointermove', point);
 addEventListener('pointerdown', point);
 document.documentElement.addEventListener('pointerleave', () => { aim.x = aim.y = 0; });

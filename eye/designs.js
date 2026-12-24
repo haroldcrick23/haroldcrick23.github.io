@@ -1,95 +1,114 @@
 /* ============================================================
    DESIGNS
-   The eye is paper. Everything on it is printed: small symbols on
-   a grid in three sizes, cyan, magenta and yellow overlapping a
-   little out of register, and a pupil built from heavy black ones.
-   Waves keep rolling out from the pupil, and every symbol a wave
-   touches turns into the next one.
+   Black and white only. Two kinds of picture take turns:
 
-   To leave an arrangement out, delete its name from FORMS.
-   To start with one, add its name to the link: eye.html#spiral
+   FIGURES  ink bursts and line drawings, alive in 3D, that grow out
+            of the pupil and turn (drawn by the graphics card)
+   PLATES   hard cuts to something still: a moon, branches from
+            James's own films, stems, a numeral that counts the
+            blinks, a camcorder stamp with the visitor's real time
+
+   Every blink is a cut. While the eyes are open, a short burst of
+   cuts comes through now and then: positive to negative, chunky
+   pixels, torn tape. Never more than three flashes in any second,
+   which keeps it safe for people who are sensitive to strobes.
+
+   To leave one out, delete its name from FIGURES or PLATES.
+   To start with one, add its name to the link: eye.html#moon
    ============================================================ */
-const FORMS = ['rings', 'spiral', 'petals', 'diamond', 'blocks', 'rows', 'columns', 'waves', 'clouds', 'quilt', 'cross', 'fan'];
-
-const PAPER = 'E6E1CE', INKS = ['12A2C6', 'D6126C', 'ECE31C', '24211F'];       // paper; cyan, magenta, yellow, black
-
-/* the symbols: open shapes that frame, small ones that sit inside, and those strong enough to carry the black */
-const FRAMES = [2, 3, 4, 6, 7, 10, 11, 12, 15, 17, 19], HEARTS = [0, 1, 5, 9, 13, 14, 16, 18, 20, 22, 23], HEAVY = [3, 5, 6, 8, 9, 11, 2, 4, 1, 12, 16];
-
-function deal(k) {                                             // makes up one design
-  const r = Math.random, pick = (a) => a[Math.floor(r() * a.length)], some = (a, n) => a.map((v) => [r(), v]).sort((x, y) => x[0] - y[0]).slice(0, n).map((x) => x[1]);
-  const lead = pick([0, 0, 1, 1, 2]), pairs = [[0, 1], [1, 2], [2, 0], [1, 0], [2, 1], [0, 2]], frames = some(FRAMES, 6), hearts = some(HEARTS, 6), S = [];
-  for (let i = 0; i < 6; i++) { let p = pick(pairs); if (r() < .45) p = [lead, pick([0, 1, 2].filter((v) => v !== lead))]; const plain = r() < .30; S.push(plain ? pick([...HEARTS, ...FRAMES]) : frames[i], p[0], plain && r() < .5 ? -1 : hearts[i], p[1]); }
-  const black = some(HEAVY, 6), D = []; for (let i = 0; i < 3; i++) D.push(black[i * 2], black[i * 2 + 1], pick([0, 1, 1, 2]), r() < .5 ? 1 : 0);
-  return { k, form: FORMS.indexOf(k), S, D, A: [r(), r(), r(), r()], B: [r(), r(), r(), r()], ...pick([{ size: .46, reach: 1 }, { size: .52, reach: 2 }, { size: .52, reach: 9 }, { size: .60, reach: 9 }, { size: .68, reach: 9 }, { size: .80, reach: 9 }]), pupil: pick([0, 0, 1, 2]) };
-}
-
-const hex = (h) => [0, 2, 4].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4)).join();
-const PRINT = `#version 300 es
+/* ------------------------------------------------------------
+   THE FIGURES. Each one is a cloud of particles strung along
+   lines in space, turning around the pupil. Sharp in the middle,
+   out of focus toward the corners of the eye.
+   ------------------------------------------------------------ */
+const FIGURES = ['star', 'spine', 'globe', 'cage', 'web', 'lens', 'orbit', 'thistle'];
+const INK = `#version 300 es
 precision highp float; precision highp int;
-in vec2 uv; out vec4 o; uniform float T, E, px, size, reach; uniform int form, pupil; uniform vec4 A, B, S[6], D[3];
+uniform int kind; uniform float T, E, grow, dots, seed; uniform vec4 A, B; uniform mat3 turn; out float amount; out float soft;
 #define TAU 6.2831853
-#define sm smoothstep
-const vec3 PAPER = vec3(${hex(PAPER)}), INK[4] = vec3[4](${INKS.map((h) => `vec3(${hex(h)})`).join()});
-const vec2 SLIP[4] = vec2[4](vec2(.014, -.007), vec2(-.012, .008), vec2(.004, .015), vec2(0.));      // how far out of register each ink prints
-mat2 rot(float a) { float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }
-float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .10312); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
-float box(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
-
-/* one symbol inside a square from -1 to 1; below zero is ink. w is the weight of the line */
-float symbol(int g, vec2 v, float w) {
-  vec2 a = abs(v), d = a.x > a.y ? a : a.yx, u = abs(rot(.7853982) * v); vec2 e = u.x > u.y ? u : u.yx; float r = length(v), an = atan(v.y, v.x);
-  if (g == 0) return max(d.y - w * .5, d.x - .90);                                                            // plus
-  if (g == 1) return min(max(d.y - w * .45, d.x - .70), length(d - vec2(.74, 0.)) - w * 1.25);               // plus with balls
-  if (g == 2) return min(max(e.y - w * .5, e.x - .92), length(e - vec2(.96, 0.)) - w * 1.25);                // x with balls
-  if (g == 3) { vec2 l = abs(fract(vec2(v.x + v.y, v.x - v.y) / .80 + .5) - .5) * .80 * .7071; float m = max(min(l.x, l.y) - w * .42, max(a.x, a.y) - .66); return min(m, length(e - vec2(.97, 0.)) - w * 1.15); }      // lattice
-  if (g == 4) { float s = max(.93 - length(a - 1.), d.x - .94); return max(s, -(s + w * .75)); }            // star, open
-  if (g == 5) return max(.86 - length(a - 1.), d.x - .92);                                                    // star
-  if (g == 6) return abs(r - .72) - w * .6;                                                                    // ring
-  if (g == 7) return abs(r - .76 - .055 * cos(an * 12.)) - w * .45;                                           // scalloped ring
-  if (g == 8) return max(r - .80 - .075 * cos(an * 10.), .36 - r);                                            // gear
-  if (g == 9) return min(max(d.y - w * .42, d.x - .92), max(e.y - w * .42, e.x - .92));                      // asterisk
-  if (g == 10) { float s = mod(an + TAU / 16., TAU / 8.) - TAU / 16.; return length(r * vec2(cos(s), sin(s)) - vec2(.76, 0.)) - w * 1.05; }      // ring of dots
-  if (g == 11) return max(abs(r - .70) - w * .85, w * .95 - d.y);                                             // ring in four pieces
-  if (g == 12) return min(min(box(a - vec2(.74, .30), vec2(.13, .16)), box(a - vec2(.30, .74), vec2(.16, .13))), box(a - vec2(.56, .56), vec2(.13)));      // stepped corners
-  if (g == 13) return min(min(max(a.y - w * .4, a.x - .72), length(a - vec2(.76, 0.)) - w * 1.1), (a.x / .42 + a.y / .26 - 1.) * .22);                      // bow tie
-  if (g == 14) return min(r - w * 1.5, abs(r - .46) - w * .5);                                                // target
-  if (g == 15) return abs((a.x + a.y - .90) * .7071) - w * .55;                                               // diamond
-  if (g == 16) return max(length(e - vec2(.46, .36)) - .60, length(e - vec2(.46, -.36)) - .60) ;             // four leaves
-  if (g == 17) return max(max(r - .84, w * 1.3 - a.x), -(max(r - .84, w * 1.3 - a.x) + w * 1.0));            // two halves
-  if (g == 18) { vec2 q = v; for (int i = 0; i < 4; i++) { if (q.x > 0. && q.y >= 0.) break; q = vec2(q.y, -q.x); } return max(max(q.x - .78, (q.y - q.x) * .7071), -q.y); }      // pinwheel
-  if (g == 19) { float l = max(length(v - vec2(0., .62)), length(v + vec2(0., .62))) - 1.10; return min(abs(l) - w * .5, r - w * 1.35); }                    // an eye
-  if (g == 20) return max(a.y - .70, min(a.x, abs(a.x - .48)) - w * .6);                                      // three bars
-  if (g == 22) return r - w * 1.9;                                                                             // dot
-  if (g == 23) return min(max(d.y - w * .5, d.x - .46), length(e - vec2(.60, 0.)) - w * .8);                 // small plus and four dots
-  return 9.; }
-
-/* which symbol goes where. Neighbors with the same whole number share one, and the numbers drift outward */
-float plan(vec2 c) {
-  float r = length(c), a = atan(c.y, c.x), n = floor(3. + A.x * 3.99), z = mix(1.5, 2.6, A.y), w = A.z > .5 ? 1. : -1., f;
-  if (form == 0) f = r * z; else if (form == 1) f = a / TAU * 6. * w + r * z * .8; else if (form == 2) f = r * z * .8 + 1.1 * cos(a * n);
-  else if (form == 3) f = (abs(c.x) + abs(c.y)) * z * .8; else if (form == 4) f = max(abs(c.x), abs(c.y)) * z; else if (form == 5) f = abs(c.y) * z * 1.5 + floor(abs(c.x) * .8) * 2.;
-  else if (form == 6) f = abs(c.x) * z * 1.1; else if (form == 7) f = r * .6 + c.y * z * .8 + sin(c.x * 2.4 + A.w * 6.) * .9; else if (form == 8) f = ns(c * mix(.8, 1.5, A.y) + B.xy * 50.) * 9.;
-  else if (form == 9) { vec2 m = floor(abs(c) / size + .01); f = floor(h2(vec2(max(m.x, m.y), min(m.x, m.y)) + B.xy * 90.) * 6.) + r * .5; }
-  else if (form == 10) f = min(abs(c.x), abs(c.y)) * z * 1.6 + r * .4; else f = floor((a / TAU + .5) * n * 2. + .001) * 2. * w + r * .7;
-  return f - T * .24; }
-float dark(vec2 c) { float r = pupil == 1 ? max(abs(c.x), abs(c.y)) * 1.12 : pupil == 2 ? (abs(c.x) + abs(c.y)) * .80 : length(c); return r - (.46 + .035 * sin(T * .8)); }       // the pupil
-float edge(vec2 c) { return length(c) - (reach < 1.5 ? 1.14 : reach < 3. ? 1.0 + 1.7 * ns(vec2(atan(c.y, abs(c.x)) * 1.5 + B.x * 40., 3.)) : 20.); }       // where the color stops
-vec3 press(vec3 c, float d, float w, int ink, float k) { return c * mix(vec3(1.), INK[ink], clamp(.5 - d / w, 0., 1.) * k); }
-
+uint s_; float rnd() { s_ = s_ * 747796405u + 2891336453u; uint w = ((s_ >> ((s_ >> 28u) + 4u)) ^ s_) * 277803737u; w = (w >> 22u) ^ w; return float(w >> 8u) / 16777216.; }
+void roll(uint a, uint b) { s_ = a * 1597334673u ^ b * 3812015801u ^ uint(seed); rnd(); rnd(); }
+vec3 ball() { float z = rnd() * 2. - 1., a = rnd() * TAU, r = sqrt(1. - z * z); return vec3(r * cos(a), r * sin(a), z); }
+vec3 bell() { return ball() * sqrt(-2. * log(max(rnd(), 1e-6))) * .6; }
 void main() {
-  vec2 p = vec2(uv.x * 2. - 1., 1. - uv.y * 2.) * E; vec3 col = PAPER; float s = size; vec2 id = floor(p / s), c = (id + .5) * s; float lv = 0.;
-  for (int i = 0; i < 2; i++) {                                                   // split the square where shapes end, and here and there
-    float near = min(abs(dark(c)), abs(edge(c))), h = h2(id + float(i) * 37. + B.zw * 70.); if (near > s * .50 && h > (i < 1 ? mix(.12, .55, A.w) : .14) && !(dark(c) < .10 && s > .31)) break; s *= .5; id = floor(p / s); c = (id + .5) * s; lv += 1.; }
-  if (edge(c) < 0.) {
-    float h = h2(id + 5. + lv * 11.), ink_ = dark(c), f = ink_ < 0. ? T * .30 + h * 7. : plan(c) + h * .45, lvl = floor(f), x = fract(f); int L = int(mod(lvl, 6.));      // color changes in waves, black one at a time
-    float turn = sm(0., .05, x) * sm(0., .05, 1. - x); float come = clamp(T * 2.6 - length(c) * .55 - h * .35, 0., 1.); come = come * come * (3. - 2. * come); float grow = turn * come;
-    if (grow > .02) {
-      vec2 v = rot((1. - turn) * 1.6 * (mod(lvl, 2.) < .5 ? 1. : -1.) + (1. - come) * 1.2) * (p - c) / (s * .5) / (.93 * mix(.35, 1., grow)); float w = px / (s * .5) * 1.1, ink = grow * (.90 + .10 * ns(p * 60.));
-      if (ink_ < 0.) { vec4 g = D[int(mod(lvl, 3.))]; col = press(col, symbol(int(g.x), v * .97, .40), w, int(g.z), ink * .95); col = press(col, symbol(int(g.x), v - SLIP[1] * .5 / s, .36), w, 3, ink * .95); col = press(col, symbol(int(g.y), v + SLIP[0] * .5 / s, .36), w, 3, ink * .90); }
-      else { vec4 g = S[L]; float wt = lv < .5 ? .165 : lv < 1.5 ? .195 : .24; int i1 = int(g.y), i2 = int(g.w); col = press(col, symbol(int(g.x), v - SLIP[i1] * 2. / s, wt), w, i1, ink * (lv > 1.5 ? .80 : 1.)); if (g.z >= 0. && lv < 1.5) col = press(col, symbol(int(g.z), (v - SLIP[i2] * 2. / s) * (g.x > 20. ? 1. : 1.28), wt * 1.25), w * 1.28, i2, ink); }
-    } }
-  o = vec4(col, 1.);
+  uint id = uint(gl_VertexID); roll(id, 77u); float u = rnd(), v = rnd(), w = rnd(), q = rnd(); vec3 fuzz = bell(); vec3 p; float heavy = 1., out_ = step(.72, q);      // a quarter of them are turned inside out, which makes the big sweeping curves
+  if (kind == 0 || kind == 7) {                                                       // a burst: many lines through one point, a few much stronger than the rest
+    float n = kind == 0 ? mix(60., 150., A.x) : 420.; uint L = uint(n * pow(u, kind == 0 ? 2.4 : 1.2)); roll(L, 5u); vec3 d = ball(); if (A.y > .55 && kind == 0) d.z *= .25; d = normalize(d); float len = (kind == 0 ? mix(.5, 6., pow(rnd(), 1.7)) : mix(.75, 1.9, rnd())) * (L < 7u && kind == 0 ? 2.2 : 1.); float k = floor(v * 9.), node = rnd() * .3 + k / 9. + .1 * rnd();
+    float t = pow(v, kind == 0 ? 2.0 : .75); if (w < .30) t = clamp(node + fuzz.x * .012, 0., 1.); p = d * t * len + fuzz * (.004 + .010 * t * len) * (w < .30 ? 2. : 1.); if (kind == 7) { p += d * .22; heavy = .8 + 1.6 * step(.93, t); } out_ = 0.; }
+  else if (kind == 1) {                                                                 // a spine, with spikes at its joints
+    float k = floor(u * 11.); roll(uint(k), 9u); float s = k < 1. ? 0. : (mod(k, 2.) < 1. ? 1. : -1.) * (floor((k + 1.) / 2.) + .5 * rnd()) * .46; roll(id, 31u); float a = rnd();
+    if (w < .40) { p = vec3((v * 2. - 1.) * 5., fuzz.yz * .035 * (.3 + 4. * rnd() * rnd())); heavy = .55; } else { roll(uint(k) * 40u + uint(a * 22.), 13u); vec3 d = ball(); d.x *= .22; d = normalize(d); float l = mix(.15, 1.15, pow(rnd(), 2.)); p = vec3(s, 0., 0.) + d * l * pow(v, 1.8) + fuzz * .006; heavy = 1.3; } }
+  else if (kind == 2) {                                                                 // a globe with lines struck through it
+    if (w < .50) { uint L = uint(u * 13.); roll(L, 3u); vec3 n = ball(), a = normalize(cross(n, vec3(.3, .9, .2))), b = cross(n, a); float t = v * TAU; p = (a * cos(t) + b * sin(t)) * (L < 4u ? 1.35 : 1.35 * sqrt(max(.1, rnd()))) + fuzz * .006; } else if (w < .82) { roll(uint(u * 26.), 21u); vec3 a = ball() * 1.35, b = ball() * 1.35; p = mix(a, b, v) + fuzz * .006; } else { p = fuzz * .9; heavy = .35; } }
+  else if (kind == 3) {                                                                 // a cage: corners joined to corners
+    float n = floor(3. + A.x * 3.99); uint L = uint(u * 30.); roll(L, 41u); float i = floor(rnd() * n * 2.), j = L < uint(n * 3.) ? 0. : floor(rnd() * n * 2.); if (L < uint(n * 3.)) { float l = float(L); i = l < n * 2. ? l : l - n * 2.; j = l < n ? mod(l + 1., n) : l < n * 2. ? n + mod(l - n + 1., n) : l - n; }
+    float ai = mod(i, n) / n * TAU, aj = mod(j, n) / n * TAU, h = mix(.45, 1.0, A.z); vec3 a = vec3(cos(ai), i < n ? h : -h, sin(ai)), b = vec3(cos(aj), j < n ? h : -h, sin(aj)); roll(id, 43u); float t = w < .16 ? step(.5, v) : v; p = mix(a, b, t) * 1.12 + fuzz * (w < .16 ? .03 : .006); }
+  else if (kind == 4) {                                                                 // loose threads
+    uint L = uint(u * mix(16., 34., A.x)); roll(L, 51u); vec3 a = ball() * mix(.9, 2.2, rnd()), b = ball() * mix(.9, 2.2, rnd()), c = ball() * 1.4; p = mix(mix(a, c, v), mix(c, b, v), v) + fuzz * .007; if (w < .12) { p = (w < .06 ? a : b) + fuzz * .04; } }
+  else if (kind == 5) {                                                                 // a lens: arcs from one corner of the eye to the other
+    uint L = uint(u * 30.); roll(L, 61u); float a = rnd() * TAU, b = mix(.10, 1.05, pow(rnd(), .8)), x = v * 2. - 1.; float t = sin(x * 1.5707963); if (w < .62) { p = vec3(t * 1.9, vec2(cos(a), sin(a)) * b * sqrt(max(0., 1. - t * t))) + fuzz * .008; } else if (w < .80) { p = vec3(x * 4.6, fuzz.yz * .02); heavy = .8; } else { float side = L % 2u == 0u ? 1. : -1.; roll(uint(u * 90.), 63u); vec3 d = ball(); p = vec3(1.9 * side, 0., 0.) + d * mix(.1, .9, pow(rnd(), 2.)) * v * v + fuzz * .006; heavy = 1.2; } }
+  else {                                                                                // rings, tilted against each other
+    uint L = uint(u * mix(7., 13., A.x)); roll(L, 71u); vec3 n = ball(), a = normalize(cross(n, vec3(.3, .9, .2))), b = cross(n, a); float R = mix(.42, 2.6, pow(rnd(), 1.3)), t = (v + T * .03 * (rnd() - .5) * 3.) * TAU; float gap = rnd(); p = (a * cos(t) + b * sin(t)) * R + fuzz * (.005 + .012 * step(.7, w)); if (w < .15) { float g = floor(v * 5.) / 5. * TAU + gap * 9.; p = (a * cos(g) + b * sin(g)) * R + fuzz * .035; } }
+  { uint L = uint(u * 30.); roll(L, 91u); float l = rnd(); roll(L * 131u + uint(v * 46.), 93u); float d = rnd(); if (kind != 0 && kind != 7) heavy *= (.10 + 1.5 * l * l) * (.25 + 1.6 * d * d); else heavy *= .35 + 1.1 * d * d; if (d > .93 && w < .5 && kind != 7) { p += fuzz * .030; heavy *= 1.8; } }
+  if (kind != 0 && kind != 7 && w > .965) { p = fuzz * .14; heavy = 1.6; out_ = 0.; }                    // always something in the middle
+  if (out_ > .5) p *= mix(2.2, 3.4, A.w) / max(dot(p, p), .05);                                          // inside out
+  p = turn * p * grow; p.xy *= 1. / (1. + p.z * -.11); float r = length(p.xy), blur = .0045 + .050 * smoothstep(1.1, 3.6, r) + .016 * smoothstep(.4, 2.5, abs(p.z));
+  float size = max(blur * 2.6 * dots, 1.5); gl_PointSize = min(size, 60.); soft = size; amount = heavy * B.w / (size * size); gl_Position = vec4(p.xy / E * vec2(1., -1.), 0., 1.); if (r > E * 1.05 || abs(p.y) > 2.6) gl_Position = vec4(9., 9., 0., 1.);
+}`;
+const INK_DOT = `#version 300 es
+precision highp float; in float amount, soft; out vec4 o;
+void main() { vec2 q = gl_PointCoord * 2. - 1.; float d = dot(q, q); if (soft > 2.5 && d > 1.) discard; o = vec4(amount * (soft > 2.5 ? exp(-d * 2.6) * 2.2 : 1.)); }`;
+
+const PLATES = ['moon', 'branches', 'stems', 'number', 'stamp'];
+const PLATE = { w: 1536, h: 768, unit: 1536 / 8.4 };           // a plate wraps around the front of the eyeball; one unit is the radius of the iris
+const PICTURES = ['moon1', 'moon2', 'branch1', 'branch2', 'branch3'];
+
+/* a camcorder's letters, five dots by seven */
+const DOTS = { 0: '0E11191513110E', 1: '040C040404040E', 2: '0E11010204081F', 3: '1F02040201110E', 4: '02060A121F0202', 5: '1F101E0101110E', 6: '0608101E11110E', 7: '1F010204080808', 8: '0E11110E11110E', 9: '0E11110F01020C', A: '0E11111F111111', B: '1E11111E11111E', C: '0E11101010110E', D: '1C12111111121C', E: '1F10101E10101F', F: '1F10101E101010', G: '0E11101711110F', J: '0702020202120C', L: '1010101010101F', M: '111B1515111111', N: '11111915131111', O: '0E11111111110E', P: '1E11111E101010', R: '1E11111E141211', S: '0F10100E01011E', T: '1F040404040404', U: '1111111111110E', V: '11111111110A04', Y: '1111110A040404', ':': '000C0C000C0C00' };
+function dots(c, text, x, y, d) { for (const ch of text) { const g = DOTS[ch]; if (g) for (let j = 0; j < 7; j++) { const row = parseInt(g.substr(j * 2, 2), 16); for (let i = 0; i < 5; i++) if (row >> (4 - i) & 1) c.fillRect(x + i * d, y + j * d, d * 1.04, d * 1.04); } x += 6 * d; } return x; }
+
+/* paints one plate, black on white or white on black. Runs on a second thread so it can never hold up a blink */
+function paintPlate(c, k, count, pictures) {
+  const { w, h, unit } = PLATE, r = Math.random, U = (v) => v * unit, pick = (a) => a[Math.floor(r() * a.length)]; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = 'white'; c.fillRect(0, 0, w, h); c.translate(w / 2, h / 2); c.fillStyle = c.strokeStyle = 'black'; c.lineCap = 'round';
+  if (k === 'moon') { c.fillRect(-w, -h, w * 2, h * 2); c.rotate(pick([0, Math.PI]) + (r() - .5) * .7); const s = w * (1 + r() * .25); c.drawImage(pictures[pick(['moon1', 'moon2'])], -s / 2, -s / 2, s, s); }
+  if (k === 'branches') { c.scale(r() < .5 ? -1 : 1, 1); const s = w * (1.05 + r() * .5); c.drawImage(pictures[pick(['branch1', 'branch2', 'branch3'])], -s / 2 + (r() - .5) * (s - w), -s * .28 + (r() - .5) * (s * .5625 - h) * .8, s, s * .5625); }
+  if (k === 'stems') {                                          // cow parsley, grown fresh every time
+    const line = (x, y, a, len, wd, bend) => { c.beginPath(); c.moveTo(x, y); const mx = x + Math.cos(a) * len * .5, my = y + Math.sin(a) * len * .5; a += bend; const ex = mx + Math.cos(a) * len * .5, ey = my + Math.sin(a) * len * .5; c.lineWidth = wd; c.quadraticCurveTo(mx, my, ex, ey); c.stroke(); return [ex, ey, a]; };
+    const umbel = (x, y, a, z) => { const n = 9 + Math.floor(r() * 8); for (let i = 0; i < n; i++) { const b = a + (i / (n - 1) - .5) * 2.3 + (r() - .5) * .12, l = z * (.75 + .35 * Math.cos(b - a)) * (.85 + r() * .3), [ex, ey, ea] = line(x, y, b, l, z * .022 + .6, (r() - .5) * .25); const m = 6 + Math.floor(r() * 6); for (let j = 0; j < m; j++) { const e = ea + (j / (m - 1) - .5) * 2.6, q = z * .20 * (.6 + r() * .6), [fx, fy] = line(ex, ey, e, q, z * .012 + .4, 0); c.beginPath(); c.ellipse(fx, fy, z * (.020 + r() * .028), z * (.012 + r() * .018), r() * 3, 0, 7); c.fill(); } } };
+    const n = 5 + Math.floor(r() * 4); for (let i = 0; i < n; i++) { let x = U((i / (n - 1) - .5) * 7 + (r() - .5) * 1.1), y = U(2.3), a = -Math.PI / 2 + (r() - .5) * .7, wd = U(.045 + r() * .05); const steps = 3 + Math.floor(r() * 2); for (let s = 0; s < steps; s++) { [x, y, a] = line(x, y, a, U(.75 + r() * .5), wd, (r() - .5) * .45); wd *= .78; if (s && r() < .8) { const b = a + (r() < .5 ? -1 : 1) * (.45 + r() * .4), [bx, by, ba] = line(x, y, b, U(.45 + r() * .7), wd * .7, (r() - .5) * .3); umbel(bx, by, ba, U(.22 + r() * .22)); } } umbel(x, y, a, U(.34 + r() * .34)); } }
+  if (k === 'number') { const f = '"Helvetica Neue", Helvetica, Arial, sans-serif', t = String(count).padStart(3, '0'); c.font = `bold ${U(1.72)}px ${f}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.letterSpacing = `${-U(.07)}px`; const wide = c.measureText(t).width; c.save(); c.scale(Math.min(1, U(3.1) / wide), 1); c.fillText(t, -U(.035), U(.60)); c.restore(); c.letterSpacing = '0px'; c.textAlign = 'left'; c.font = `bold ${U(.075)}px ${f}`; for (const x of [-2.45, 1.72]) { c.save(); c.translate(U(x), U(1.6)); c.rotate(-Math.PI / 2); for (let i = 0; i < 4; i++) c.fillText('James Raymond is a designer. '.repeat(6).slice(i * 7), 0, U(.11 * i)); c.restore(); } }
+  if (k === 'stamp') { c.fillRect(-w, -h, w * 2, h * 2); c.fillStyle = 'white'; const t = new Date(), mon = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][t.getMonth()], d = U(.047); c.beginPath(); c.arc(0, 0, U(.34), 0, 7); c.fill(); dots(c, `${mon} ${t.getDate()}`, -U(.56) - `${mon} ${t.getDate()}`.length * 6 * d, U(-.40), d); dots(c, String(t.getFullYear()), -U(.56) - 24 * d, U(.08), d); dots(c, t.getHours() < 12 ? 'AM' : 'PM', U(.62), U(-.40), d); dots(c, `${t.getHours() % 12 || 12}:${String(t.getMinutes()).padStart(2, '0')}`, U(.62), U(.08), d); }
 }
-`;
+
+/* ------------------------------------------------------------
+   THE TAPE. Takes whatever is showing and flips it, tears it,
+   breaks it into pixels. It moves fifteen times a second, like
+   the cuts do.
+   ------------------------------------------------------------ */
+const TAPE = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o; uniform sampler2D ink, plate; uniform float E, isPlate, negative, cell, tear, drop, tick, hole; uniform vec4 crop;
+float h1(float n) { return fract(sin(n * 91.345 + tick * 17.13) * 47453.545); }
+float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float seen(vec2 p) {                                         // 0 is black, 1 is white
+  float r = length(p), v;
+  if (isPlate > .5) { float s = sin(crop.w), c = cos(crop.w); vec2 q = mat2(c, -s, s, c) * p * crop.z + crop.xy; v = textureLod(plate, vec2(.5 + q.x / 8.4, .5 - q.y / 4.2), 0.).r; if (hole > .5) v = mix(v, hole > 1.5 ? 1. - v : v, smoothstep(1.01, .99, r)); if (hole > .5) v = mix(v, hole > 1.5 ? 1. : 0., smoothstep(.37, .35, r)); return mix(v, 1. - v, negative); }
+  vec2 at = vec2(.5 + p.x / (2. * E), .5 - p.y / (2. * E)); float d = textureLod(ink, at, 0.).r; if (cell > 0.) { d = 0.; for (float i = 0.; i < 16.; i++) d += textureLod(ink, at + (vec2(mod(i, 4.), floor(i / 4.)) / 3. - .5) * cell * .9 / (2. * E), 0.).r / 16.; d *= 1.9; } return negative > .5 ? 1. - exp(-pow((d + .9 * exp(-pow(r / .15, 4.))) * .55, 1.5) * 1.15) : exp(-(d + 3.5 * exp(-pow(r / .30, 6.))) * 1.3) * .975; }
+void main() {
+  vec2 p = vec2(uv.x * 2. - 1., 1. - uv.y * 2.) * E, q = p; float solid = -1.;
+  if (tear > 0.) {
+    for (float i = 0.; i < 3.; i++) { float n = floor((q.y + 3.) * (2.2 + i * 3.1) + h1(i + 3.)), h = h1(n + i * 41.); if (h > 1. - tear * (.42 - .08 * i)) q.x += (h1(n + 7. + i) - .5) * (2.6 - .6 * i) * tear; }
+    float b = floor((p.y + 3.) * 3.4 + h1(9.)); if (h1(b + 60.) > 1. - tear * .30) q.x += (h2(vec2(floor(p.y * 46.), tick)) - .5) * .55 * tear;      // frayed edges
+    vec2 g = vec2(floor((p.x + 5.) * .75 + h1(21.)), floor((p.y + 3.) * 4.6 + h1(22.))); float k = h2(g + tick * 3.7); if (k > 1. - tear * .15) { if (h2(g + tick) > .55) solid = step(.5, h2(g + 9. + tick)); else q += vec2(h2(g + 4.) - .5, h2(g + 5.) - .5) * vec2(2.4, .8); } }
+  if (cell > 0.) q = (floor(q / cell) + .5) * cell;
+  float v = seen(q); if (cell > 0.) v = step(.34 + .34 * h2(floor(q / cell) + floor(tick * .5)), v);
+  if (solid >= 0.) v = solid;
+  float ln = floor((p.y + 3.) * 52.), at = h2(vec2(ln, tick)); if (at > 1. - drop * .05) { float x0 = (h2(vec2(ln, tick + 5.)) - .5) * 7., w = .15 + 1.3 * h2(vec2(ln, tick + 8.)); if (abs(p.x - x0) < w) v = mix(v, negative > .5 || isPlate > .5 ? 1. : 0., .85); }
+  v = mix(v, .5, .025 + .02 * step(.5, fract(p.y * 40.))); v += (h2(p * 311. + tick) - .5) * .035; o = vec4(vec3(v), 1.); }`;
+
+/* the second thread: paints plates */
+if (typeof document === 'undefined') {
+  const pad = new OffscreenCanvas(PLATE.w, PLATE.h), c = pad.getContext('2d', { willReadFrequently: true }), pictures = {};
+  const loaded = Promise.all(PICTURES.map(async (n) => { pictures[n] = await createImageBitmap(await (await fetch(n + '.webp?v=8')).blob()); }));
+  onmessage = async ({ data: { k, count, id } }) => { await loaded; paintPlate(c, k, count, pictures); const b = pad.transferToImageBitmap(); postMessage({ id, b }, [b]); };
+}

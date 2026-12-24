@@ -9,7 +9,7 @@
   .back { position: fixed; top: 23px; left: 20px; z-index: 10; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
   /* The face fills the window, whatever its shape */
-  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=7) center / cover; }
+  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=8) center / cover; }
 </style>
 </head>
 <body>
@@ -17,7 +17,7 @@
 <a class="back" href="index.html">Back</a>
 <canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll, and every blink opens them on a new design."></canvas>
 
-<script src="eye/designs.js?v=7"></script>
+<script src="eye/designs.js?v=8"></script>
 <script>
 /* ---------- Change these numbers ---------- */
 const CLOSE = 0.115, SHUT = 0.05, OPEN = 0.30;   // seconds a blink takes to close, stay shut, and open
@@ -42,7 +42,7 @@ const FRAG = `#version 300 es
 precision highp float; precision highp sampler2DArray;
 in vec2 p, scr; out vec4 o;
 uniform sampler2D face, lens, iris, white, light, art;
-uniform vec4 design;                                // is there one, how much of the eyeball its picture covers
+uniform vec4 design;                                // is there one, how much of the eyeball its picture covers, same way round in both eyes, one eye the negative of the other
 uniform vec2 tense;                                 // how hard the eyes are squeezed, how pink they are after
 uniform sampler2DArray lids;
 uniform vec4 box; uniform float state, states, pupil, px, time;
@@ -112,8 +112,8 @@ vec3 eyeball(vec2 q, int e, vec3 lit, float cover) {
   col = mix(col, col * vec3(1.05, .82, .79), tense.y * (1. - edge) * .6);
   // or the design this blink brought, wrapped around the eyeball
   if (design.x > .5) {
-    float th = acos(clamp(a0.z / R, -1., 1.)); vec2 P = mix(a0.xy / max(ring, 1e-4) * th * R, spot, dome) / IR; if (e == 0) P.x = -P.x; float pl = length(P); P *= min(1., design.y * .985 / max(pl, 1e-3));
-    vec3 ink = texture(art, .5 + vec2(P.x, -P.y) / (2. * design.y)).rgb; ink = -log(1. - lin(ink) * .985) / 1.45; col = ink * mix(vec3(.92), min(lit * 1.26, .98), .88);
+    float th = acos(clamp(a0.z / R, -1., 1.)); vec2 P = mix(a0.xy / max(ring, 1e-4) * th * R, spot, dome) / IR; if (e == 0 && design.z < .5) P.x = -P.x; float pl = length(P); P *= min(1., design.y * .985 / max(pl, 1e-3));
+    vec3 ink = texture(art, .5 + vec2(P.x, -P.y) / (2. * design.y)).rgb; if (e == 0 && design.w > .5) ink = 1. - ink; ink = -log(1. - lin(ink) * .985) / 1.45; col = ink * mix(vec3(.92), min(lit * 1.26, .98), .88);
   }
   // mirror
   vec3 rd = reflect(vec3(0, 0, -1), n); float fr = .022 + .978 * pow(1. - clamp(n.z, 0., 1.), 5.);
@@ -182,9 +182,10 @@ function program() {
   gl.bindAttribLocation(g, 0, 'a'); gl.linkProgram(g); if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(g));
   gl.useProgram(g); return g;
 }
-const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=7')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=8')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
 
 /* ---------- What the visitor does ---------- */
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;     // some people ask their device for less motion: no bursts for them
 const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0, vx: 0, vy: 0 };       // where the cursor is, where the eyes are, in picture units
 const view = { x: 0, y: 0, w: 1.66, h: .934 };                          // the part of the face on screen
 
@@ -243,33 +244,69 @@ function size() {
   const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (w * h))); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
 }
 
-/* Prints the current design and decides what comes next */
+/* Shows the current design, cuts it up now and then, and decides what comes next */
 class Designs {
   constructor() {
-    this.N = Math.min(2048, Math.max(1024, Math.ceil(canvas.width / view.w / 2 * 1.58 / 256) * 256)); this.E = 4.2; this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texStorage2D(gl.TEXTURE_2D, 11, gl.RGBA8, this.N, this.N); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.queue = []; this.recent = []; this.now = null; this.seen = this.run = 0; const want = location.hash.slice(1); if (FORMS.includes(want)) this.queue = [want]; this.force = want === 'reset';
-    this.g = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; out vec2 uv; void main() { uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, PRINT]]) { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(this.g, h); if (t === gl.FRAGMENT_SHADER) this.h = h; }
-    gl.bindAttribLocation(this.g, 0, 'a'); gl.linkProgram(this.g);
+    const any = Math.random, tex = (unit, mips) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+    const into = (t) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return f; };
+    this.N = Math.min(1792, Math.max(1024, Math.ceil(canvas.width / view.w / 2 * 1.58 / 256) * 256)); this.E = 4.2; this.many = canvas.width > 1500 ? 100000 : 60000;
+    this.art = tex(6, true); gl.texStorage2D(gl.TEXTURE_2D, 11, gl.RGBA8, this.N, this.N); this.toArt = into(this.art); const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    const deep = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'); this.ink = tex(7); gl.texStorage2D(gl.TEXTURE_2D, 1, deep ? gl.R16F : gl.RGBA8, this.N, this.N); this.toInk = into(this.ink);
+    this.sheets = [0, 1].map(() => { const t = tex(8); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); return t; });
+    const make = (v, f) => { const g = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(g, h); g.notes = [...(g.notes || []), h]; } gl.bindAttribLocation(g, 0, 'a'); gl.linkProgram(g); return g; };
+    this.drawInk = make(INK, INK_DOT); this.drawTape = make('#version 300 es\nin vec2 a; out vec2 uv; void main() { uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }', TAPE);
+    this.queue = []; this.now = null; this.seen = this.run = 0; this.flips = []; const want = location.hash.slice(1); if (FIGURES.includes(want) || PLATES.includes(want)) this.queue = [want]; this.force = want === 'reset';
+    this.painter = new Worker('eye/designs.js?v=8'); this.painter.onmessage = ({ data: { id, b } }) => { if (id !== this.asked) return b.close(); this.sheet = b; };
+    this.refill();
   }
-  start() {                                                    // once the pictures are in, use it once so the first blink is as quick as the rest
-    if (!gl.getProgramParameter(this.g, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(this.h)); this.u = {}; for (const n of ['T', 'E', 'px', 'size', 'reach', 'form', 'pupil', 'A', 'B', 'S', 'D']) this.u[n] = gl.getUniformLocation(this.g, n);
-    for (const k of ['rings', 'spiral', 'clouds']) this.paint(deal(k), 2, [0, 0]); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  start() {                                                    // once the pictures are in, use everything once so the first blink is as quick as the rest
+    const names = (g, list) => { if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(g.notes.map((h) => gl.getShaderInfoLog(h)).join('')); return Object.fromEntries(list.map((n) => [n, gl.getUniformLocation(g, n)])); };
+    this.i = names(this.drawInk, ['kind', 'T', 'E', 'grow', 'dots', 'seed', 'A', 'B', 'turn']); this.t = names(this.drawTape, ['ink', 'plate', 'E', 'isPlate', 'negative', 'cell', 'tear', 'drop', 'tick', 'hole', 'crop']);
+    for (const k of ['star', 'cage']) this.show(this.make(k), 1, [0, 0]); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+  refill() {                                                   // figures lead, a plate cuts in now and then, never two in a row
+    if (this.queue.length < 2) { const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), last = this.queue[0] || this.now?.k, f = mix(FIGURES); if (f[0] === last) f.push(f.shift()); const gaps = new Set(mix([...f.keys()]).slice(0, PLATES.length)), p = mix(PLATES); this.queue.push(...f.flatMap((k, i) => gaps.has(i) ? [k, p.pop()] : [k])); }
+    const k = this.queue[0]; if (PLATES.includes(k) && this.wants !== k) { this.wants = k; this.sheet?.close(); this.sheet = null; this.onSheet = false; this.painter.postMessage({ k, count: this.seen + 1, id: this.asked = (this.asked || 0) + 1 }); }
+  }
+  make(k) {
+    const r = Math.random, d = { k, A: [r(), r(), r(), r()], B: [r(), r(), r(), 0], seed: Math.floor(r() * 1e6), at: [r() * 6.3, r() * 6.3, r() * 6.3], rate: [r() - .5, r() - .5, r() - .5].map((v) => v * .9 + Math.sign(v) * .12), negative: r() < .5 ? 1 : 0, cell: 0, tear: .8, drop: .25, steps: [[2, (d) => { d.tear = .35; }], [4, (d) => { d.tear = 0; }]], next: 1 + r() * 1.3, split: r() < .16 };
+    if (k === 'lens' || k === 'spine') { d.at = [r() * 6.3, (r() - .5) * .8, (r() - .5) * .5]; d.rate = [.5 * Math.sign(r() - .5), (r() - .5) * .25, (r() - .5) * .25]; }
+    if (PLATES.includes(k)) { d.plate = true; d.hole = { moon: 1, branches: 2, stems: 2 }[k] || 0; d.crop = [0, 0, 1, 0]; d.words = k === 'number' || k === 'stamp'; if (k === 'moon') { d.negative = r() < .25 ? 1 : 0; d.split = false; } d.drop = k === 'stamp' ? 1 : .4; } return d;
+  }
+  dark(d) { return (d.k === 'moon' || d.k === 'stamp') !== !!d.negative; }
+  flip(d, t) { d.negative = 1 - d.negative; this.flips.push(t); }
+  cut(d, t) {                                                  // a burst of cuts. Steps are counted in fifteenths of a second
+    const k = Math.floor(t * 15), r = Math.random(), one = (a) => a[Math.floor(Math.random() * a.length)]; this.flips = this.flips.filter((v) => t - v < 1.05); const free = 5 - this.flips.length, S = [], at = (n, f) => S.push([k + n, f]);      // two changes make one flash, so five in a second stays under three flashes
+    const turn = (d) => { if (d.plate) { if (!d.words) d.crop = [(Math.random() - .5) * 1.6, (Math.random() - .5) * .7, 1 - Math.random() * .45, 0]; } else d.at = d.at.map((v, i) => v + (Math.random() - .5) * (i ? .8 : 4)); };
+    if (r < .34 && free >= 3) { at(0, (d) => { this.flip(d, t); d.tear = .5; }); at(2, (d) => { this.flip(d, t); d.tear = 0; turn(d); }); at(4, (d) => { this.flip(d, t); d.tear = .25; }); at(5, (d) => { d.tear = 0; }); }                       // positive, negative, positive, negative
+    else if (r < .56) { const guest = this.make(one(FIGURES.filter((k) => k !== d.k))); guest.negative = this.dark(d) ? 1 : 0; guest.tear = .3; guest.split = d.split; at(0, (d) => { d.guest = guest; }); at(2, (d) => { d.guest = null; d.tear = .7; }); at(3, (d) => { turn(d); d.tear = .3; }); at(4, (d) => { d.tear = 0; }); }      // a glimpse of something else
+    else if (r < .80) { const c = one([.13, .17, .21]); at(0, (d) => { d.cell = c; }); at(2, (d) => { d.cell = c * .55; turn(d); }); at(5, (d) => { d.cell = Math.random() < .3 ? .045 : 0; }); }                                                                                       // pixels
+    else { at(0, (d) => { d.tear = 1; d.drop = 1; }); at(2, (d) => { d.tear = .6; turn(d); }); at(4, (d) => { d.tear = .2; }); at(5, (d) => { d.tear = 0; d.drop = d.k === 'stamp' ? 1 : .3; }); }                                                                                     // torn tape
+    return S;
   }
   tired() { return this.force || !!this.now && (Math.random() < RESET_CHANCE || this.run > 11); }
   swap(t) {
-    if (!this.queue.length) { const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), old = this.recent.slice(-4); this.queue = [...mix(FORMS.filter((k) => !old.includes(k))), ...mix(FORMS.filter((k) => old.includes(k)))]; }
-    this.now = deal(this.queue.shift()); this.began = t; this.recent.push(this.now.k); this.seen++; this.run++; this.alone = RESET_ALONE[0] + (RESET_ALONE[1] - RESET_ALONE[0]) * Math.pow(Math.random(), 1.3);
+    if (PLATES.includes(this.queue[0]) && !this.onSheet) { const i = this.queue.findIndex((k) => FIGURES.includes(k)); if (i > 0) this.queue.unshift(this.queue.splice(i, 1)[0]); }      // never wait for a plate
+    const k = this.queue.shift(); this.now = this.make(k); if (this.now.plate) { this.now.sheet = this.side; this.wants = null; this.onSheet = false; } this.began = t; this.flips = []; this.seen++; this.run++; this.alone = RESET_ALONE[0] + (RESET_ALONE[1] - RESET_ALONE[0]) * Math.pow(Math.random(), 1.3);
   }
   home() { this.now = null; this.force = false; this.run = 0; }
-  paint(d, t, look) {
-    const u = this.u, n = this.N; gl.useProgram(this.g); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, n, n); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null);
-    const mid = Math.round((.5 + Math.sin(look[1]) * 2.5 / this.E / 2) * n), half = Math.round(1.55 / this.E / 2 * n); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.max(0, mid - half), n, half * 2);      // only the part that shows between the lids
-    gl.uniform1f(u.T, t); gl.uniform1f(u.E, this.E); gl.uniform1f(u.px, 2 * this.E / n); gl.uniform1f(u.size, d.size); gl.uniform1f(u.reach, d.reach); gl.uniform1i(u.form, d.form); gl.uniform1i(u.pupil, d.pupil); gl.uniform4fv(u.A, d.A); gl.uniform4fv(u.B, d.B); gl.uniform4fv(u.S, d.S); gl.uniform4fv(u.D, d.D); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D);
+  idle() { this.refill(); if (this.sheet) { this.side = 1 - (this.side || 0); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.sheets[this.side]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.sheet); this.sheet.close(); this.sheet = null; this.onSheet = true; } }
+  show(d, t, look) {
+    const n = this.N, E = this.E, mid = Math.round((.5 + Math.sin(look[1]) * 2.5 / E / 2) * n), half = Math.round(1.55 / E / 2 * n); gl.enable(gl.SCISSOR_TEST); gl.viewport(0, 0, n, n); gl.scissor(0, Math.max(0, mid - half), n, half * 2);      // only the part that shows between the lids
+    if (!d.plate) {
+      const u = this.i, spin = 2.4 * Math.exp(-t * 3.2), [a, b, c] = d.at.map((v, i) => v + d.rate[i] * t + (i ? .3 : 1) * spin), [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)];
+      gl.useProgram(this.drawInk); gl.bindFramebuffer(gl.FRAMEBUFFER, this.toInk); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      gl.uniform1i(u.kind, FIGURES.indexOf(d.k)); gl.uniform1f(u.T, t); gl.uniform1f(u.E, E); gl.uniform1f(u.grow, 1 - .8 * Math.exp(-t * 6) * Math.cos(t * 5)); gl.uniform1f(u.dots, n / 2 / E); gl.uniform1f(u.seed, d.seed); gl.uniform4fv(u.A, d.A); gl.uniform4f(u.B, d.B[0], d.B[1], d.B[2], 160000 / this.many * Math.pow(n / 1536, 2));
+      gl.uniformMatrix3fv(u.turn, true, [cb * cc, -cb * sc, sb, ca * sc + sa * sb * cc, ca * cc - sa * sb * sc, -sa * cb, sa * sc - ca * sb * cc, sa * cc + ca * sb * sc, ca * cb]); gl.drawArrays(gl.POINTS, 0, this.many); gl.disable(gl.BLEND);
+    }
+    const u = this.t; gl.useProgram(this.drawTape); gl.bindFramebuffer(gl.FRAMEBUFFER, this.toArt); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.ink); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, this.sheets[d.sheet || 0]); gl.uniform1i(u.ink, 7); gl.uniform1i(u.plate, 8);
+    gl.uniform1f(u.E, E); gl.uniform1f(u.isPlate, d.plate ? 1 : 0); gl.uniform1f(u.negative, d.negative); gl.uniform1f(u.cell, d.cell); gl.uniform1f(u.tear, d.tear); gl.uniform1f(u.drop, d.drop); gl.uniform1f(u.tick, Math.floor(t * 15) % 997); gl.uniform1f(u.hole, d.hole || 0); gl.uniform4fv(u.crop, d.crop || [0, 0, 1, 0]); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.art); gl.generateMipmap(gl.TEXTURE_2D);
   }
-  draw(T, look) { if (!this.now) return false; this.paint(this.now, Math.max(0, T - this.began), look); return true; }
+  draw(T, look) {
+    const d = this.now; if (!d) return null; const t = Math.max(0, T - this.began); if (t > d.next && !calm) { d.steps = this.cut(d, t); d.next = t + 1.2 + Math.random() * 1.5; } while (d.steps.length && Math.floor(t * 15) >= d.steps[0][0]) d.steps.shift()[1](d);
+    const x = d.guest || d; this.show(x, d.guest ? t % 9 + .8 : t, look); return x;
+  }
 }
 
 (async () => {
@@ -277,7 +314,7 @@ class Designs {
   if (!gl) return;                                                      // very old browser: the still picture stays
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const designs = new Designs();
-  const info = await (await fetch('eye/eye.json?v=7')).json(), n = info.states.length;
+  const info = await (await fetch('eye/eye.json?v=8')).json(), n = info.states.length;
   const g = program(), U = (k) => gl.getUniformLocation(g, k);
   const names = ['face.webp', 'lens.webp', 'iris.webp', 'white.webp', 'light.webp'], all = await Promise.all([...names, ...info.states.map((_, i) => `lid${String(i).padStart(2, '0')}.webp`)].map(picture));
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -305,7 +342,7 @@ class Designs {
   const frame = (now) => {
     const real = (now - last) / 1000, dt = Math.min(.034, real); last = now; T += dt;
     if (reset.t < 9 && lid.phase !== 'resetting') reset.t += dt;
-    blinking(dt, designs, T); const drift = moment('drift', reset.t);
+    blinking(dt, designs, T); if (lid.phase === 'open') designs.idle(); const drift = moment('drift', reset.t);
     // eyes chase the cursor, dipping a touch toward the nose as the lids come down
     for (const [k, v] of [['x', 'vx'], ['y', 'vy']]) { eye[v] += (QUICKNESS * QUICKNESS * (aim[k] * (1 - drift * .8) - (k === 'y' ? drift * .18 : 0) - eye[k]) - 1.9 * QUICKNESS * eye[v]) * dt; eye[k] += eye[v] * dt; }
     const jx = .010 * Math.sin(now * .0011) * Math.sin(now * .0037 + 1), jy = .008 * Math.sin(now * .0013 + 2);          // never perfectly still
@@ -316,7 +353,7 @@ class Designs {
     let i = 0; while (i < n - 2 && info.states[i + 1] < amount) i++;
     s = clamp(i + (amount - info.states[i]) / (info.states[i + 1] - info.states[i]), 0, n - 1);
     const mine = designs.draw(T, look);
-    gl.useProgram(g); gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(at.view, view.x, view.y, view.w, view.h); gl.uniform4f(at.design, mine ? 1 : 0, designs.E, 0, 0); gl.uniform2f(at.tense, moment('tense', reset.t), moment('pink', reset.t)); gl.uniform1f(at.pupil, reset.t < .2 ? .335 : moment('pupil', reset.t));
+    gl.useProgram(g); gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(at.view, view.x, view.y, view.w, view.h); gl.uniform4f(at.design, mine ? 1 : 0, designs.E, mine?.words ? 1 : 0, mine?.split ? 1 : 0); gl.uniform2f(at.tense, moment('tense', reset.t), moment('pink', reset.t)); gl.uniform1f(at.pupil, reset.t < .2 ? .335 : moment('pupil', reset.t));
     gl.uniform1f(at.state, s); gl.uniform1f(at.time, now / 1000 % 64); gl.uniform2fv(at.look, look);
     gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(frame);
   };

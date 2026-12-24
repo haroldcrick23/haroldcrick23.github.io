@@ -9,7 +9,7 @@
   .back { position: fixed; top: 23px; left: 20px; z-index: 10; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
   /* The face fills the window, whatever its shape */
-  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=6) center / cover; }
+  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=7) center / cover; }
 </style>
 </head>
 <body>
@@ -17,7 +17,7 @@
 <a class="back" href="index.html">Back</a>
 <canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll, and every blink opens them on a new design."></canvas>
 
-<script src="eye/designs.js?v=6"></script>
+<script src="eye/designs.js?v=7"></script>
 <script>
 /* ---------- Change these numbers ---------- */
 const CLOSE = 0.115, SHUT = 0.05, OPEN = 0.30;   // seconds a blink takes to close, stay shut, and open
@@ -56,7 +56,7 @@ vec3 tone(vec3 x) {
   vec3 y = mix(x * 12.92, 1.055 * pow(max(x, 1e-6), vec3(1. / 2.4)) - .055, step(.0031308, x));
   return clamp(y + .12 * y * (1. - y) * (2. * y - 1.), 0., 1.);
 }
-float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5461); }
 float noise(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 float sphere(vec2 q, vec3 c, float r) { vec2 d = q - c.xy; float h = r * r - dot(d, d); return h > 0. ? c.z + sqrt(h) : -9.; }
 
@@ -182,7 +182,7 @@ function program() {
   gl.bindAttribLocation(g, 0, 'a'); gl.linkProgram(g); if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(g));
   gl.useProgram(g); return g;
 }
-const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=6')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=7')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
 
 /* ---------- What the visitor does ---------- */
 const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0, vx: 0, vy: 0 };       // where the cursor is, where the eyes are, in picture units
@@ -255,7 +255,7 @@ class Designs {
   }
   start() {                                                    // once the pictures are in, use it once so the first blink is as quick as the rest
     if (!gl.getProgramParameter(this.g, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(this.h)); this.u = {}; for (const n of ['T', 'E', 'px', 'size', 'reach', 'form', 'pupil', 'A', 'B', 'S', 'D']) this.u[n] = gl.getUniformLocation(this.g, n);
-    this.paint(deal(FORMS[0]), 1, [0, 0]); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    for (const k of ['rings', 'spiral', 'clouds']) this.paint(deal(k), 2, [0, 0]); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
   tired() { return this.force || !!this.now && (Math.random() < RESET_CHANCE || this.run > 11); }
   swap(t) {
@@ -277,7 +277,7 @@ class Designs {
   if (!gl) return;                                                      // very old browser: the still picture stays
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const designs = new Designs();
-  const info = await (await fetch('eye/eye.json?v=6')).json(), n = info.states.length;
+  const info = await (await fetch('eye/eye.json?v=7')).json(), n = info.states.length;
   const g = program(), U = (k) => gl.getUniformLocation(g, k);
   const names = ['face.webp', 'lens.webp', 'iris.webp', 'white.webp', 'light.webp'], all = await Promise.all([...names, ...info.states.map((_, i) => `lid${String(i).padStart(2, '0')}.webp`)].map(picture));
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -297,6 +297,10 @@ class Designs {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); designs.start(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(g);
   let last = performance.now(), s = 2, T = 0;
   window.eyes = { aim, eye, lid, reset, designs, wink, get state() { return s; } };
+
+  { // a full rehearsal before anyone sees it: both kinds of eye, open and shut, so nothing has to be prepared mid-blink
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(at.view, view.x, view.y, view.w, view.h); gl.uniform2fv(at.look, [0, 0, 0, 0]); gl.uniform1f(at.pupil, .335); gl.uniform2f(at.tense, 0, 0);
+    for (const [on, st] of [[1, 2], [1, n - 1.5], [0, n - 1.5], [0, 2]]) { gl.uniform4f(at.design, on, designs.E, 0, 0); gl.uniform1f(at.state, st); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); last = performance.now(); }
 
   const frame = (now) => {
     const real = (now - last) / 1000, dt = Math.min(.034, real); last = now; T += dt;

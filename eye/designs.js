@@ -33,7 +33,7 @@ in vec2 uv; out vec4 o; uniform float T, E, px, size, reach; uniform int form, p
 const vec3 PAPER = vec3(${hex(PAPER)}), INK[4] = vec3[4](${INKS.map((h) => `vec3(${hex(h)})`).join()});
 const vec2 SLIP[4] = vec2[4](vec2(.014, -.007), vec2(-.012, .008), vec2(.004, .015), vec2(0.));      // how far out of register each ink prints
 mat2 rot(float a) { float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }
-float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .10312); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
 float box(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
 

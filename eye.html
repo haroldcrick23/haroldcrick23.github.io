@@ -9,7 +9,7 @@
   .back { position: fixed; top: 23px; left: 20px; z-index: 10; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
   /* The face fills the window, whatever its shape */
-  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=5) center / cover; }
+  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=6) center / cover; }
 </style>
 </head>
 <body>
@@ -17,7 +17,7 @@
 <a class="back" href="index.html">Back</a>
 <canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll, and every blink opens them on a new design."></canvas>
 
-<script src="eye/designs.js?v=5"></script>
+<script src="eye/designs.js?v=6"></script>
 <script>
 /* ---------- Change these numbers ---------- */
 const CLOSE = 0.115, SHUT = 0.05, OPEN = 0.30;   // seconds a blink takes to close, stay shut, and open
@@ -26,7 +26,8 @@ const REST             = 0.65;                   // seconds the eyes stay open a
 const QUICKNESS        = 20;                     // how quickly the eyes catch up with the cursor
 const REACH            = 0.62;                   // how far the eyes can turn, in radians
 const WIDE             = 0.12;                   // how much wider the eyes open for a design
-const BEFORE_RESET     = [3, 5];                 // after this many designs the eyes go back to normal
+const RESET_CHANCE     = 0.2;                    // how likely any blink is to bring the real eyes back (0.2 is one in five)
+const RESET_ALONE      = [8, 50];                // it can also happen by itself, somewhere in this many seconds on one design
 /* The designs themselves are in eye/designs.js */
 
 
@@ -35,15 +36,13 @@ const gl = canvas.getContext('webgl2', { antialias: false });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const VERT = `#version 300 es
-precision highp float;
-in vec2 a; out vec2 p, scr; flat out vec3 hue; uniform vec4 view; uniform vec4 design; uniform sampler2D art;
-void main() { scr = a; p = view.xy + a * view.zw; gl_Position = vec4(a, 0., 1.); hue = vec3(0); if (design.x > .5) for (int i = 0; i < 4; i++) hue += pow(textureLod(art, vec2(.34 + .32 * float(i % 2), .46 + .08 * float(i / 2)), 7.).rgb, vec3(2.2)) / 4.; }`;
+in vec2 a; out vec2 p, scr; uniform vec4 view; void main() { scr = a; p = view.xy + a * view.zw; gl_Position = vec4(a, 0., 1.); }`;
 
 const FRAG = `#version 300 es
 precision highp float; precision highp sampler2DArray;
-in vec2 p, scr; flat in vec3 hue; out vec4 o;
-uniform sampler2D face, lens, iris, white, light, art, glow;
-uniform vec4 design;                                // is there one, how much of the eyeball its picture covers, how open the eyes are
+in vec2 p, scr; out vec4 o;
+uniform sampler2D face, lens, iris, white, light, art;
+uniform vec4 design;                                // is there one, how much of the eyeball its picture covers
 uniform vec2 tense;                                 // how hard the eyes are squeezed, how pink they are after
 uniform sampler2DArray lids;
 uniform vec4 box; uniform float state, states, pupil, px, time;
@@ -114,7 +113,7 @@ vec3 eyeball(vec2 q, int e, vec3 lit, float cover) {
   // or the design this blink brought, wrapped around the eyeball
   if (design.x > .5) {
     float th = acos(clamp(a0.z / R, -1., 1.)); vec2 P = mix(a0.xy / max(ring, 1e-4) * th * R, spot, dome) / IR; if (e == 0) P.x = -P.x; float pl = length(P); P *= min(1., design.y * .985 / max(pl, 1e-3));
-    vec3 ink = texture(art, .5 + vec2(P.x, -P.y) / (2. * design.y)).rgb; ink = -log(1. - lin(ink) * .985) / 1.45; col = ink * mix(vec3(1.), min(lit * 1.42, 1.12), .88) * (1. - .16 * exp(-pow((pl - 1.) / .05, 2.)));
+    vec3 ink = texture(art, .5 + vec2(P.x, -P.y) / (2. * design.y)).rgb; ink = -log(1. - lin(ink) * .985) / 1.45; col = ink * mix(vec3(.92), min(lit * 1.26, .98), .88);
   }
   // mirror
   vec3 rd = reflect(vec3(0, 0, -1), n); float fr = .022 + .978 * pow(1. - clamp(n.z, 0., 1.), 5.);
@@ -145,19 +144,14 @@ vec3 lit(vec2 uv) { float i = floor(state), f = state - i; vec2 s = clamp(uv, ve
 vec2 gathered(vec2 q) {
   if (tense.x < .001) return q; vec4 m = texture(lens, vec2(.5 + q.x / 3.32, .5 - q.y / 2.76)); float sx = q.x < 0. ? -1. : 1.; vec2 d = vec2(q.x - sx, q.y + .01);
   return q + tense.x * (d * vec2(.06, .34) * exp(-dot(d * vec2(1.3, 2.2), d * vec2(1.3, 2.2))) * m.g * m.r + (1. - m.r) * m.g * vec2(sx * .022, .050) * smoothstep(.42, .62, q.y) * smoothstep(1.35, .8, q.y)); }
-/* a breath of the design's color on the skin right around the eyes */
-vec3 tinted(vec3 c, vec2 q) {
-  if (design.x < .5) return c; vec2 u = vec2(.5 + q.x / 3.32, .5 - q.y / 2.76); vec3 m = texture(glow, u).rgb, n = texture(glow, vec2(1. - u.x, u.y)).rgb; m = m * m + n * n; m = mix(m, vec3(dot(m, vec3(.45, .35, .2))), .6); vec3 al = lin(c); float lashes = smoothstep(.02, .30, dot(al, vec3(.33)));
-  return pow(1. - (1. - al) * exp(-m * hue * design.z * .55 * lashes), vec3(1. / 2.2)); }
-
 void main() {
   vec2 q = gathered(p); vec2 fuv = vec2(.5 + q.x / 3.32, .5 - q.y / 2.76);
-  vec3 c = tinted(texture(face, fuv).rgb, p);
+  vec3 c = texture(face, fuv).rgb;
   float ax = abs(q.x);
   if (ax > box.x && ax < box.y && q.y > box.z && q.y < box.w) {
     vec2 b = vec2((q.x < 0. ? q.x + box.y : q.x - box.x) / (box.y - box.x), (box.w - q.y) / (box.w - box.z));
     vec2 uv = vec2(clamp(b.x, .001, .999) * .5 + (q.x < 0. ? 0. : .5), b.y);
-    vec4 s = lid(uv); vec3 k = s.rgb; if (design.x > .5) k = tinted(s.rgb / max(s.a, .004), p) * s.a * mix(.55, 1., smoothstep(.55, .97, s.a));
+    vec4 s = lid(uv); vec3 k = s.rgb; if (design.x > .5) k *= mix(.55, 1., smoothstep(.55, .97, s.a));
     if (s.a < .996) {
       vec3 l = lit(uv); 
       vec3 e = eyeball(q, q.x < 0. ? 0 : 1, l, s.a);
@@ -188,7 +182,7 @@ function program() {
   gl.bindAttribLocation(g, 0, 'a'); gl.linkProgram(g); if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(g));
   gl.useProgram(g); return g;
 }
-const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=5')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=6')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
 
 /* ---------- What the visitor does ---------- */
 const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0, vx: 0, vy: 0 };       // where the cursor is, where the eyes are, in picture units
@@ -225,10 +219,10 @@ function blinking(dt, designs, T) {
   else if (lid.phase === 'shut') { lid.shut = 1; if (lid.t >= SHUT) { lid.phase = 'opening'; lid.t = 0; } }
   else if (lid.phase === 'opening') { const x = Math.min(1, lid.t / OPEN); lid.shut = Math.pow(1 - x, 3) * (1 + 3 * x); if (x === 1) { lid.phase = 'open'; lid.rest = 0; lid.shut = 0; } }     // quick at first, then settling
   else if (lid.phase === 'resetting') { reset.t = lid.t; lid.shut = moment('shut', lid.t); if (lid.t > .18 && designs.now) designs.home(); if (lid.t >= 2.05) { lid.phase = 'open'; lid.rest = 0; lid.shut = 0; } }
-  else { lid.rest += dt; if (lid.again && lid.rest > .25) { lid.again = false; wink(); } }
+  else { lid.rest += dt; if (lid.again && lid.rest > .25) { lid.again = false; wink(); } else if (designs.now && lid.rest > designs.alone) { lid.phase = 'resetting'; lid.t = 0; } }
 }
 
-/* Every few designs the eyes close, rest a moment, and come back as themselves: a heavy half-open look,
+/* Now and then, at random, the eyes close, rest a moment, and come back as themselves: a heavy half-open look,
    one soft blink, then the pupils adjust and find the cursor again.
    Each line is a list of moments: at this second, this much. */
 const RESET = {
@@ -249,37 +243,33 @@ function size() {
   const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (w * h))); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
 }
 
-/* Paints the current design and decides what comes next */
+/* Prints the current design and decides what comes next */
 class Designs {
   constructor() {
-    this.N = 1536; this.E = 4.2; this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texStorage2D(gl.TEXTURE_2D, 11, gl.RGBA8, this.N, this.N); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.N = Math.min(2048, Math.max(1024, Math.ceil(canvas.width / view.w / 2 * 1.58 / 256) * 256)); this.E = 4.2; this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texStorage2D(gl.TEXTURE_2D, 11, gl.RGBA8, this.N, this.N); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); if (sharp) gl.texParameteri(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
     this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.later = gl.getExtension('KHR_parallel_shader_compile'); this.made = {}; this.queue = []; this.recent = []; this.now = null; this.seen = this.trip = 0; this.limit = BEFORE_RESET[0]; this.color = Math.floor(Math.random() * PALETTES.length); this.step = Math.random() < .5 ? 1 : PALETTES.length - 1;
-    const want = location.hash.slice(1); if (FORMS.includes(want)) this.queue = [want]; if (want === 'reset') this.trip = 99;
-    for (const k of FORMS) this.build(k);                     // shaders compile in the background while the pictures load
+    this.queue = []; this.recent = []; this.now = null; this.seen = this.run = 0; const want = location.hash.slice(1); if (FORMS.includes(want)) this.queue = [want]; this.force = want === 'reset';
+    this.g = gl.createProgram(); for (const [t, src] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; out vec2 uv; void main() { uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, PRINT]]) { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(this.g, h); if (t === gl.FRAGMENT_SHADER) this.h = h; }
+    gl.bindAttribLocation(this.g, 0, 'a'); gl.linkProgram(this.g);
   }
-  tired() { return this.trip >= this.limit; }
-  build(k) {
-    const m = this.made[k] = { g: gl.createProgram() }; for (const [t, src] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; out vec2 uv; void main() { uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, SHARED + SHADED[k]]]) { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(m.g, h); if (t === gl.FRAGMENT_SHADER) m.h = h; }
-    gl.bindAttribLocation(m.g, 0, 'a'); gl.linkProgram(m.g);
+  start() {                                                    // once the pictures are in, use it once so the first blink is as quick as the rest
+    if (!gl.getProgramParameter(this.g, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(this.h)); this.u = {}; for (const n of ['T', 'E', 'px', 'size', 'reach', 'form', 'pupil', 'A', 'B', 'S', 'D']) this.u[n] = gl.getUniformLocation(this.g, n);
+    this.paint(deal(FORMS[0]), 1, [0, 0]); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
-  ready(k) { const m = this.made[k]; if (!m || m.bad) return false; if (m.u) return true; if (this.later && !gl.getProgramParameter(m.g, this.later.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(m.g, gl.LINK_STATUS)) { m.bad = true; console.warn(k, gl.getShaderInfoLog(m.h)); return false; } m.u = {}; for (const n of ['T', 'E', 'px', 'A', 'B', 'C']) m.u[n] = gl.getUniformLocation(m.g, n); return true; }
-  warm(k) { if (!this.ready(k) || this.made[k].warm) return false; this.made[k].warm = true; this.paint(this.make(k), 1, 8); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return true; }      // the first use of a shader is slow, so use each once early
-  make(k, color = 0, A = [0, 0, 0, 0].map(Math.random), B = [0, 0, 0, 0].map(Math.random)) { return { k, A, B, C: PALETTES[color] }; }
+  tired() { return this.force || !!this.now && (Math.random() < RESET_CHANCE || this.run > 11); }
   swap(t) {
-    if (!this.queue.length) { const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), old = this.recent.slice(-5); this.queue = [...mix(FORMS.filter((k) => !old.includes(k))), ...mix(FORMS.filter((k) => old.includes(k)))]; }
-    const i = this.queue.findIndex((k) => this.ready(k)); if (i < 0) return; const k = this.queue.splice(i, 1)[0]; this.color = (this.color + this.step) % PALETTES.length;      // the next color along, so each blink follows from the last
-    this.now = this.make(k, this.color); this.start = t; this.recent.push(k); this.seen++; this.trip++;
+    if (!this.queue.length) { const mix = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]), old = this.recent.slice(-4); this.queue = [...mix(FORMS.filter((k) => !old.includes(k))), ...mix(FORMS.filter((k) => old.includes(k)))]; }
+    this.now = deal(this.queue.shift()); this.began = t; this.recent.push(this.now.k); this.seen++; this.run++; this.alone = RESET_ALONE[0] + (RESET_ALONE[1] - RESET_ALONE[0]) * Math.pow(Math.random(), 1.3);
   }
-  home() { this.now = null; this.trip = 0; this.limit = BEFORE_RESET[0] + Math.floor(Math.random() * (BEFORE_RESET[1] - BEFORE_RESET[0] + 1)); }
-  idle(dt) { this.age = (this.age || 0) + dt; if (this.age > .5 && (this.tick = (this.tick || 0) + 1) % 25 === 0) for (const k of FORMS) if (this.warm(k)) break; }
-  paint(d, t, n = this.N) {
-    const u = this.made[d.k].u; gl.useProgram(this.made[d.k].g); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, n, n); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null);
-    gl.uniform1f(u.T, t); gl.uniform1f(u.E, this.E); gl.uniform1f(u.px, 2 * this.E / n); gl.uniform4fv(u.A, d.A); gl.uniform4fv(u.B, d.B); gl.uniform3fv(u.C, d.C); gl.drawArrays(gl.TRIANGLES, 0, 3); if (n < this.N) return;
+  home() { this.now = null; this.force = false; this.run = 0; }
+  paint(d, t, look) {
+    const u = this.u, n = this.N; gl.useProgram(this.g); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, n, n); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null);
+    const mid = Math.round((.5 + Math.sin(look[1]) * 2.5 / this.E / 2) * n), half = Math.round(1.55 / this.E / 2 * n); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.max(0, mid - half), n, half * 2);      // only the part that shows between the lids
+    gl.uniform1f(u.T, t); gl.uniform1f(u.E, this.E); gl.uniform1f(u.px, 2 * this.E / n); gl.uniform1f(u.size, d.size); gl.uniform1f(u.reach, d.reach); gl.uniform1i(u.form, d.form); gl.uniform1i(u.pupil, d.pupil); gl.uniform4fv(u.A, d.A); gl.uniform4fv(u.B, d.B); gl.uniform4fv(u.S, d.S); gl.uniform4fv(u.D, d.D); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.generateMipmap(gl.TEXTURE_2D);
   }
-  draw(T) { if (!this.now) return false; this.paint(this.now, Math.max(0, T - this.start)); return true; }
+  draw(T, look) { if (!this.now) return false; this.paint(this.now, Math.max(0, T - this.began), look); return true; }
 }
 
 (async () => {
@@ -287,7 +277,7 @@ class Designs {
   if (!gl) return;                                                      // very old browser: the still picture stays
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const designs = new Designs();
-  const info = await (await fetch('eye/eye.json?v=5')).json(), n = info.states.length;
+  const info = await (await fetch('eye/eye.json?v=6')).json(), n = info.states.length;
   const g = program(), U = (k) => gl.getUniformLocation(g, k);
   const names = ['face.webp', 'lens.webp', 'iris.webp', 'white.webp', 'light.webp'], all = await Promise.all([...names, ...info.states.map((_, i) => `lid${String(i).padStart(2, '0')}.webp`)].map(picture));
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -301,18 +291,17 @@ class Designs {
   for (let i = 0; i < n; i++) gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, info.lid[0], info.lid[1], 1, gl.RGBA, gl.UNSIGNED_BYTE, all[names.length + i]);
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  { const b = await picture('glow.webp'); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.uniform1i(U('glow'), 7); }
   gl.uniform1i(U('lids'), 5); gl.uniform4f(U('box'), ...info.box); gl.uniform1f(U('states'), n); gl.uniform3fv(U('edge'), info.edge); gl.uniform1fv(U('open'), info.states);
 
   const at = {}; for (const k of ['state', 'time', 'look', 'view', 'design', 'tense', 'pupil']) at[k] = U(k); gl.uniform1i(U('art'), 6);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); const warmBy = performance.now() + 900; for (const k of FORMS) { if (performance.now() > warmBy) break; designs.warm(k); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(g);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); designs.start(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(g);
   let last = performance.now(), s = 2, T = 0;
   window.eyes = { aim, eye, lid, reset, designs, wink, get state() { return s; } };
 
   const frame = (now) => {
     const real = (now - last) / 1000, dt = Math.min(.034, real); last = now; T += dt;
     if (reset.t < 9 && lid.phase !== 'resetting') reset.t += dt;
-    blinking(dt, designs, T); if (lid.phase === 'open') designs.idle(dt); const drift = moment('drift', reset.t);
+    blinking(dt, designs, T); const drift = moment('drift', reset.t);
     // eyes chase the cursor, dipping a touch toward the nose as the lids come down
     for (const [k, v] of [['x', 'vx'], ['y', 'vy']]) { eye[v] += (QUICKNESS * QUICKNESS * (aim[k] * (1 - drift * .8) - (k === 'y' ? drift * .18 : 0) - eye[k]) - 1.9 * QUICKNESS * eye[v]) * dt; eye[k] += eye[v] * dt; }
     const jx = .010 * Math.sin(now * .0011) * Math.sin(now * .0037 + 1), jy = .008 * Math.sin(now * .0013 + 2);          // never perfectly still
@@ -322,8 +311,8 @@ class Designs {
     const wide = designs.now ? WIDE : 0, ride = clamp(-soft(Math.atan2(eye.y + jy, dist * .9), eye.y < 0 ? .36 : .27) * (wide ? .8 : 1.15) - wide, -.30, .32), amount = ride + (1 - ride) * lid.shut;
     let i = 0; while (i < n - 2 && info.states[i + 1] < amount) i++;
     s = clamp(i + (amount - info.states[i]) / (info.states[i + 1] - info.states[i]), 0, n - 1);
-    const mine = designs.draw(T);
-    gl.useProgram(g); gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(at.view, view.x, view.y, view.w, view.h); gl.uniform4f(at.design, mine ? 1 : 0, designs.E, 1 - lid.shut, 0); gl.uniform2f(at.tense, moment('tense', reset.t), moment('pink', reset.t)); gl.uniform1f(at.pupil, reset.t < .2 ? .335 : moment('pupil', reset.t));
+    const mine = designs.draw(T, look);
+    gl.useProgram(g); gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(at.view, view.x, view.y, view.w, view.h); gl.uniform4f(at.design, mine ? 1 : 0, designs.E, 0, 0); gl.uniform2f(at.tense, moment('tense', reset.t), moment('pink', reset.t)); gl.uniform1f(at.pupil, reset.t < .2 ? .335 : moment('pupil', reset.t));
     gl.uniform1f(at.state, s); gl.uniform1f(at.time, now / 1000 % 64); gl.uniform2fv(at.look, look);
     gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(frame);
   };

@@ -1,124 +1,95 @@
 /* ============================================================
    DESIGNS
-   One style: everything is made of folded bands. A band has one
-   hard edge and one fade, from dark to light, like pleated paper
-   wrapped around the eye. The pupil stays black, everything keeps
-   flowing outward or around, and each blink carries a color over
-   from the one before.
+   The eye is paper. Everything on it is printed: small symbols on
+   a grid in three sizes, cyan, magenta and yellow overlapping a
+   little out of register, and a pupil built from heavy black ones.
+   Waves keep rolling out from the pupil, and every symbol a wave
+   touches turns into the next one.
 
-   To leave a design out, delete its name from FORMS.
+   To leave an arrangement out, delete its name from FORMS.
    To start with one, add its name to the link: eye.html#spiral
    ============================================================ */
-const FORMS = ['tunnel', 'spiral', 'aperture', 'dials', 'counter', 'ripple', 'poles', 'polygon', 'liquid', 'facets', 'beads', 'globe', 'swell', 'fan'];
+const FORMS = ['rings', 'spiral', 'petals', 'diamond', 'blocks', 'rows', 'columns', 'waves', 'clouds', 'quilt', 'cross', 'fan'];
 
-/* deep, two colors, pale, and a guest. Neighbors in this list share a color, and blinks walk along it */
-const PALETTES = [
-  '2A0710 D7263D FF7A3D FFE6C9 1B4DFF',
-  '0A0F3C 1B4DFF 74BCFF F4F1E6 FF7A3D',
-  '06281F 0F8B5F B9F24A F6FBD8 74BCFF',
-  '1C1B0A 8E8A14 EDEB2F FFFDE6 FF5FA8',
-  '3B0A2E D81E7A FF9EC7 FFF0EC EDEB2F',
-  '1B1140 5F46D8 C3B1FF FFF6E0 FF9EC7',
-  '3A1503 E85D04 FFB627 FFF3D6 C3B1FF',
-  '080808 4C4B48 B8B5AC F6F3EA E85D04',
-  '04222B 0E7C86 7FD8D4 F4F6EA F03A2E',
-  '22060A 951D2D F4A79D FBEFE6 7FD8D4',
-  '141B0E 55722F DCC78C F8F2DF 8FC7F2',
-  '0C2044 3E7CB8 F7A6C4 FFF4E8 55722F'
-].map((p) => p.split(' ').flatMap((h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)));
+const PAPER = 'E6E1CE', INKS = ['12A2C6', 'D6126C', 'ECE31C', '24211F'];       // paper; cyan, magenta, yellow, black
 
-const SHARED = `#version 300 es
+/* the symbols: open shapes that frame, small ones that sit inside, and those strong enough to carry the black */
+const FRAMES = [2, 3, 4, 6, 7, 10, 11, 12, 15, 17, 19], HEARTS = [0, 1, 5, 9, 13, 14, 16, 18, 20, 22, 23], HEAVY = [3, 5, 6, 8, 9, 11, 2, 4, 1, 12, 16];
+
+function deal(k) {                                             // makes up one design
+  const r = Math.random, pick = (a) => a[Math.floor(r() * a.length)], some = (a, n) => a.map((v) => [r(), v]).sort((x, y) => x[0] - y[0]).slice(0, n).map((x) => x[1]);
+  const lead = pick([0, 0, 1, 1, 2]), pairs = [[0, 1], [1, 2], [2, 0], [1, 0], [2, 1], [0, 2]], frames = some(FRAMES, 6), hearts = some(HEARTS, 6), S = [];
+  for (let i = 0; i < 6; i++) { let p = pick(pairs); if (r() < .45) p = [lead, pick([0, 1, 2].filter((v) => v !== lead))]; const plain = r() < .30; S.push(plain ? pick([...HEARTS, ...FRAMES]) : frames[i], p[0], plain && r() < .5 ? -1 : hearts[i], p[1]); }
+  const black = some(HEAVY, 6), D = []; for (let i = 0; i < 3; i++) D.push(black[i * 2], black[i * 2 + 1], pick([0, 1, 1, 2]), r() < .5 ? 1 : 0);
+  return { k, form: FORMS.indexOf(k), S, D, A: [r(), r(), r(), r()], B: [r(), r(), r(), r()], ...pick([{ size: .46, reach: 1 }, { size: .52, reach: 2 }, { size: .52, reach: 9 }, { size: .60, reach: 9 }, { size: .68, reach: 9 }, { size: .80, reach: 9 }]), pupil: pick([0, 0, 1, 2]) };
+}
+
+const hex = (h) => [0, 2, 4].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(4)).join();
+const PRINT = `#version 300 es
 precision highp float; precision highp int;
-in vec2 uv; out vec4 o; uniform float T, E, px; uniform vec4 A, B; uniform vec3 C[5];
-#define PI 3.14159265
+in vec2 uv; out vec4 o; uniform float T, E, px, size, reach; uniform int form, pupil; uniform vec4 A, B, S[6], D[3];
 #define TAU 6.2831853
 #define sm smoothstep
+const vec3 PAPER = vec3(${hex(PAPER)}), INK[4] = vec3[4](${INKS.map((h) => `vec3(${hex(h)})`).join()});
+const vec2 SLIP[4] = vec2[4](vec2(.014, -.007), vec2(-.012, .008), vec2(.004, .015), vec2(0.));      // how far out of register each ink prints
 mat2 rot(float a) { float s = sin(a), c = cos(a); return mat2(c, -s, s, c); }
-float h1(float n) { return fract(sin(n * 91.345) * 47453.545); }
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.), f.x), f.y); }
+float box(vec2 p, vec2 b) { vec2 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, q.y), 0.); }
 
-/* color: mixed the way the eye expects, so the fades stay clean */
-vec3 lab(vec3 c) { c = pow(c, vec3(2.2)); vec3 l = pow(mat3(.4122, .2119, .0883, .5363, .6807, .2817, .0514, .1074, .6300) * c, vec3(1. / 3.)); return mat3(.2105, 1.9780, .0259, .7936, -2.4286, .7828, -.0041, .4506, -.8087) * l; }
-vec3 rgb(vec3 c) { vec3 l = mat3(1., 1., 1., .3963, -.1056, -.0895, .2158, -.0639, -1.2915) * c; l = l * l * l; return pow(clamp(mat3(4.0767, -1.2684, -.0042, -3.3077, 2.6098, -.7034, .2309, -.3414, 1.7077) * l, 0., 1.), vec3(1. / 2.2)); }
-vec3 fade(float x, float guest) {                          // the one gradient everything uses
-  x = clamp(x, 0., 1.); vec3 a = lab(C[0]), b = lab(guest > .5 ? C[4] : C[1]), c = lab(guest > .5 ? C[4] : C[2]), d = lab(C[3]); if (guest > .5) { b = mix(a, b, .72); }
-  return rgb(x < .38 ? mix(a, b, sm(0., 1., x / .38)) : x < .74 ? mix(b, c, (x - .38) / .36) : mix(c, d, sm(0., 1., (x - .74) / .26))); }
-float N_ = 4.;                                             // bands per turn, so colors meet up where a turn closes
-float odd(float i) { return B.x < .40 ? 0. : B.x < .68 || mod(N_, 4.) > .5 ? step(.5, mod(i, 2.)) : step(2.5, mod(i, 4.)); }      // which bands take the guest color
-float slope(float f) { vec2 d = vec2(dFdx(f), dFdy(f)); d -= floor(d + .5); return length(d) + 1e-4; }
-vec3 band(float f) { float w = slope(f), i = floor(f), x = f - i; vec3 c = mix(fade(1., odd(i - 1.)), fade(x, odd(i)), clamp(x / w, 0., 1.)); return mix(c, fade(.5, 0.), sm(.35, .9, w)); }
-float cut(float d) { return clamp(.5 - d / px, 0., 1.); }
-float way() { return A.w > .5 ? 1. : -1.; }
-float bloom() { return 1. - exp(-T * 2.6) * cos(T * 2.2); }                                                          // how each design unfolds as the lids lift
-vec3 form(vec2 p);
+/* one symbol inside a square from -1 to 1; below zero is ink. w is the weight of the line */
+float symbol(int g, vec2 v, float w) {
+  vec2 a = abs(v), d = a.x > a.y ? a : a.yx, u = abs(rot(.7853982) * v); vec2 e = u.x > u.y ? u : u.yx; float r = length(v), an = atan(v.y, v.x);
+  if (g == 0) return max(d.y - w * .5, d.x - .90);                                                            // plus
+  if (g == 1) return min(max(d.y - w * .45, d.x - .70), length(d - vec2(.74, 0.)) - w * 1.25);               // plus with balls
+  if (g == 2) return min(max(e.y - w * .5, e.x - .92), length(e - vec2(.96, 0.)) - w * 1.25);                // x with balls
+  if (g == 3) { vec2 l = abs(fract(vec2(v.x + v.y, v.x - v.y) / .80 + .5) - .5) * .80 * .7071; float m = max(min(l.x, l.y) - w * .42, max(a.x, a.y) - .66); return min(m, length(e - vec2(.97, 0.)) - w * 1.15); }      // lattice
+  if (g == 4) { float s = max(.93 - length(a - 1.), d.x - .94); return max(s, -(s + w * .75)); }            // star, open
+  if (g == 5) return max(.86 - length(a - 1.), d.x - .92);                                                    // star
+  if (g == 6) return abs(r - .72) - w * .6;                                                                    // ring
+  if (g == 7) return abs(r - .76 - .055 * cos(an * 12.)) - w * .45;                                           // scalloped ring
+  if (g == 8) return max(r - .80 - .075 * cos(an * 10.), .36 - r);                                            // gear
+  if (g == 9) return min(max(d.y - w * .42, d.x - .92), max(e.y - w * .42, e.x - .92));                      // asterisk
+  if (g == 10) { float s = mod(an + TAU / 16., TAU / 8.) - TAU / 16.; return length(r * vec2(cos(s), sin(s)) - vec2(.76, 0.)) - w * 1.05; }      // ring of dots
+  if (g == 11) return max(abs(r - .70) - w * .85, w * .95 - d.y);                                             // ring in four pieces
+  if (g == 12) return min(min(box(a - vec2(.74, .30), vec2(.13, .16)), box(a - vec2(.30, .74), vec2(.16, .13))), box(a - vec2(.56, .56), vec2(.13)));      // stepped corners
+  if (g == 13) return min(min(max(a.y - w * .4, a.x - .72), length(a - vec2(.76, 0.)) - w * 1.1), (a.x / .42 + a.y / .26 - 1.) * .22);                      // bow tie
+  if (g == 14) return min(r - w * 1.5, abs(r - .46) - w * .5);                                                // target
+  if (g == 15) return abs((a.x + a.y - .90) * .7071) - w * .55;                                               // diamond
+  if (g == 16) return max(length(e - vec2(.46, .36)) - .60, length(e - vec2(.46, -.36)) - .60) ;             // four leaves
+  if (g == 17) return max(max(r - .84, w * 1.3 - a.x), -(max(r - .84, w * 1.3 - a.x) + w * 1.0));            // two halves
+  if (g == 18) { vec2 q = v; for (int i = 0; i < 4; i++) { if (q.x > 0. && q.y >= 0.) break; q = vec2(q.y, -q.x); } return max(max(q.x - .78, (q.y - q.x) * .7071), -q.y); }      // pinwheel
+  if (g == 19) { float l = max(length(v - vec2(0., .62)), length(v + vec2(0., .62))) - 1.10; return min(abs(l) - w * .5, r - w * 1.35); }                    // an eye
+  if (g == 20) return max(a.y - .70, min(a.x, abs(a.x - .48)) - w * .6);                                      // three bars
+  if (g == 22) return r - w * 1.9;                                                                             // dot
+  if (g == 23) return min(max(d.y - w * .5, d.x - .46), length(e - vec2(.60, 0.)) - w * .8);                 // small plus and four dots
+  return 9.; }
+
+/* which symbol goes where. Neighbors with the same whole number share one, and the numbers drift outward */
+float plan(vec2 c) {
+  float r = length(c), a = atan(c.y, c.x), n = floor(3. + A.x * 3.99), z = mix(1.5, 2.6, A.y), w = A.z > .5 ? 1. : -1., f;
+  if (form == 0) f = r * z; else if (form == 1) f = a / TAU * 6. * w + r * z * .8; else if (form == 2) f = r * z * .8 + 1.1 * cos(a * n);
+  else if (form == 3) f = (abs(c.x) + abs(c.y)) * z * .8; else if (form == 4) f = max(abs(c.x), abs(c.y)) * z; else if (form == 5) f = abs(c.y) * z * 1.5 + floor(abs(c.x) * .8) * 2.;
+  else if (form == 6) f = abs(c.x) * z * 1.1; else if (form == 7) f = r * .6 + c.y * z * .8 + sin(c.x * 2.4 + A.w * 6.) * .9; else if (form == 8) f = ns(c * mix(.8, 1.5, A.y) + B.xy * 50.) * 9.;
+  else if (form == 9) { vec2 m = floor(abs(c) / size + .01); f = floor(h2(vec2(max(m.x, m.y), min(m.x, m.y)) + B.xy * 90.) * 6.) + r * .5; }
+  else if (form == 10) f = min(abs(c.x), abs(c.y)) * z * 1.6 + r * .4; else f = floor((a / TAU + .5) * n * 2. + .001) * 2. * w + r * .7;
+  return f - T * .24; }
+float dark(vec2 c) { float r = pupil == 1 ? max(abs(c.x), abs(c.y)) * 1.12 : pupil == 2 ? (abs(c.x) + abs(c.y)) * .80 : length(c); return r - (.46 + .035 * sin(T * .8)); }       // the pupil
+float edge(vec2 c) { return length(c) - (reach < 1.5 ? 1.14 : reach < 3. ? 1.0 + 1.7 * ns(vec2(atan(c.y, abs(c.x)) * 1.5 + B.x * 40., 3.)) : 20.); }       // where the color stops
+vec3 press(vec3 c, float d, float w, int ink, float k) { return c * mix(vec3(1.), INK[ink], clamp(.5 - d / w, 0., 1.) * k); }
+
 void main() {
-  vec2 p = vec2(uv.x * 2. - 1., 1. - uv.y * 2.) * E; float r = length(p); if (r > E) { o = vec4(C[1], 1.); return; }
-  vec3 c = form(p); float pr = .335 + .012 * sin(T * 1.1);
-  c *= .55 + .45 * sm(pr, pr + .30, r); c = mix(c, vec3(.012), cut(r - pr)); o = vec4(c, 1.);                          // the pupil, and the shadow it sits in
+  vec2 p = vec2(uv.x * 2. - 1., 1. - uv.y * 2.) * E; vec3 col = PAPER; float s = size; vec2 id = floor(p / s), c = (id + .5) * s; float lv = 0.;
+  for (int i = 0; i < 2; i++) {                                                   // split the square where shapes end, and here and there
+    float near = min(abs(dark(c)), abs(edge(c))), h = h2(id + float(i) * 37. + B.zw * 70.); if (near > s * .50 && h > (i < 1 ? mix(.12, .55, A.w) : .14) && !(dark(c) < .10 && s > .31)) break; s *= .5; id = floor(p / s); c = (id + .5) * s; lv += 1.; }
+  if (edge(c) < 0.) {
+    float h = h2(id + 5. + lv * 11.), ink_ = dark(c), f = ink_ < 0. ? T * .30 + h * 7. : plan(c) + h * .45, lvl = floor(f), x = fract(f); int L = int(mod(lvl, 6.));      // color changes in waves, black one at a time
+    float turn = sm(0., .05, x) * sm(0., .05, 1. - x); float come = clamp(T * 2.6 - length(c) * .55 - h * .35, 0., 1.); come = come * come * (3. - 2. * come); float grow = turn * come;
+    if (grow > .02) {
+      vec2 v = rot((1. - turn) * 1.6 * (mod(lvl, 2.) < .5 ? 1. : -1.) + (1. - come) * 1.2) * (p - c) / (s * .5) / (.93 * mix(.35, 1., grow)); float w = px / (s * .5) * 1.1, ink = grow * (.90 + .10 * ns(p * 60.));
+      if (ink_ < 0.) { vec4 g = D[int(mod(lvl, 3.))]; col = press(col, symbol(int(g.x), v * .97, .40), w, int(g.z), ink * .95); col = press(col, symbol(int(g.x), v - SLIP[1] * .5 / s, .36), w, 3, ink * .95); col = press(col, symbol(int(g.y), v + SLIP[0] * .5 / s, .36), w, 3, ink * .90); }
+      else { vec4 g = S[L]; float wt = lv < .5 ? .165 : lv < 1.5 ? .195 : .24; int i1 = int(g.y), i2 = int(g.w); col = press(col, symbol(int(g.x), v - SLIP[i1] * 2. / s, wt), w, i1, ink * (lv > 1.5 ? .80 : 1.)); if (g.z >= 0. && lv < 1.5) col = press(col, symbol(int(g.z), (v - SLIP[i2] * 2. / s) * (g.x > 20. ? 1. : 1.28), wt * 1.25), w * 1.28, i2, ink); }
+    } }
+  o = vec4(col, 1.);
 }
 `;
-
-const SHADED = {
-  /* bowls inside bowls */
-  tunnel: `vec3 form(vec2 p) {
-    float q = mix(.70, .80, A.x), fl = T * .34, k = fract(fl), id = floor(fl); vec2 d = vec2(cos(T * .22 * way() + A.y * TAU), sin(T * .22 * way() + A.y * TAU)); vec3 c = fade(.5, 0.); float b = bloom();
-    for (float i = 0.; i < 17.; i++) { float R = 6.4 * pow(q, i - k + 1.), n = i - id; if (R < .30) break; vec2 o_ = d * R * .20 * b * sin(1.2 + .30 * T); vec2 v = p - o_ * sm(.3, 1.2, R); float s = mod(n, 2.) < .5 ? 1. : -1.; float x = .5 + .5 * s * dot(v, rot(.5) * d) / R; c = mix(c, fade(x, odd(floor(n / 2.))), cut(length(v) - R)); } return c; }`,
-
-  /* one long turn */
-  spiral: `vec3 form(vec2 p) {
-    float r = length(p), a = atan(p.y, p.x), n = 2. * floor(1. + A.x * 2.99); N_ = n; float k = mix(.9, 2.6, A.y) * way() * bloom(); return band((a / TAU) * n + log(r) * k * (1. + .12 * sin(T * .4)) - T * .30); }`,
-
-  /* a shutter that never quite closes */
-  aperture: `vec3 form(vec2 p) {
-    float r = length(p), n = 2. * floor(3. + A.x * 2.99), ro = .335 + .26 * (.5 - .5 * cos(T * .75)) * bloom(); N_ = n; vec2 q = p; if (way() < 0.) q.x = -q.x; float a = atan(q.y, q.x); float in_ = acos(clamp(ro / max(r, ro), 0., 1.)); vec3 c = band((a - in_) * n / TAU + T * .10); float s = sqrt(max(r * r - ro * ro, 0.)); c *= .62 + .38 * sm(0., .55, s);
-    vec3 under = fade(.12 + .55 * r, 0.); return mix(c, under, cut(r - ro)); }`,
-
-  /* rings that turn against each other and lock */
-  dials: `vec3 form(vec2 p) {
-    float r = length(p), a = atan(p.y, p.x), w = mix(.26, .40, A.x), i = floor((r - .335) / w), e = min(fract((r - .335) / w), 1. - fract((r - .335) / w)) * w; float n = floor(1. + A.y * 2.99); float t = T * .42 + h1(i) * .6, st = floor(t), turn = st + sm(.0, .62, fract(t)); float s = mod(i, 2.) < .5 ? 1. : -1.; float f = a / TAU * n * s + turn * .25 * (1. + mod(i, 3.)) + i * .19 * bloom(); if (r < .335) return fade(0., 0.); float g = odd(i) ; float W = slope(f), x = fract(f); vec3 c = mix(fade(1., g), fade(x, g), clamp(x / W, 0., 1.)); return c * mix(.45, 1., sm(0., .035, e)); }`,
-
-  /* stripes that change their mind at every ring */
-  counter: `vec3 form(vec2 p) {
-    float r = length(p); vec3 c = vec3(0); float a0 = A.x * PI; float m = mix(2.0, 3.6, A.y); for (float i = 0.; i < 4.; i++) { float R = i < 1. ? 9. : i < 2. ? mix(1.8, 2.1, A.z) : i < 3. ? 1.22 : .74; vec2 q = rot(a0 + i * (PI / 2.) * bloom() + (i < .5 ? 0. : way() * T * .10 * (mod(i, 2.) < .5 ? 1. : -1.))) * p; vec3 s = band(q.x * m * (1. + .22 * i) - T * .28 * (mod(i, 2.) < .5 ? 1. : -1.)); s *= mix(1., .55 + .45 * sm(0., .22, R - r), step(.5, i)); c = mix(c, s, cut(r - R)); } return c; }`,
-
-  /* rings with a pulse */
-  ripple: `vec3 form(vec2 p) {
-    float r = length(p), a = atan(p.y, p.x) + T * .06 * way(), n = floor(4. + A.x * 5.99), k = (.10 + .16 * A.y) * bloom(); float s = pow(.5 + .5 * cos(a * n), mix(.6, 1.6, A.z)); float R = r / (1. + k * 2. * (s - .5) * sm(.2, 1.3, r)); return band(R * mix(2.0, 3.0, B.y) - T * .32); }`,
-
-  /* lines of force, from the pupil to the corners of the eye */
-  poles: `vec3 form(vec2 p) {
-    vec2 c = vec2(mix(2.5, 3.1, A.x), 0.) , p1 = p - c, p2 = p + c; float im = atan(p.y, p.x) - .5 * (atan(p1.y, -p1.x) * -1. + PI) - .5 * atan(p2.y, p2.x), re = log(length(p) + 1e-4) - .5 * log(length(p1) + .02) - .5 * log(length(p2) + .02); float n = 4. * floor(2. + A.y * 2.99); float k = (A.z - .5) * 3.4 * bloom(); return band(im * n / TAU + re * k - T * .22); }`,
-
-  /* the same shape, turned a little each time */
-  polygon: `vec3 form(vec2 p) {
-    float n = floor(3. + A.x * 3.99), q = mix(.78, .85, A.y), fl = T * .30, k = fract(fl), id = floor(fl); vec3 c = fade(.5, 0.); float tw = (.16 + .16 * sin(T * .35 + A.z * 6.)) * way() * bloom();
-    for (float i = 0.; i < 24.; i++) { float j = i - k + 1., R = 9.5 * pow(q, j), m = i - id; if (R < .32) break; vec2 v = rot(j * tw + id * -tw * 0. + T * .04) * p; float a = atan(v.y, v.x), sec = TAU / n; a = mod(a + sec * .5, sec) - sec * .5; vec2 w = length(v) * vec2(cos(a), abs(sin(a))); float h = R * cos(PI / n), rd = R * .16; vec2 e = vec2(w.x - h + rd, w.y - (h - rd) * tan(PI / n)); float d = length(vec2(max(e.x, 0.), max(e.y, 0.))) + min(max(e.x, e.y), 0.) - rd; float s = mod(m, 2.) < .5 ? 1. : -1.; float x = .5 + .5 * s * dot(p, vec2(.76, .65)) / R; c = mix(c, fade(x, odd(floor(m / 2.))), cut(d)); } return c; }`,
-
-  /* poured */
-  liquid: `vec3 form(vec2 p) {
-    float t = T * .10; vec2 q = p * mix(.42, .60, A.x) + B.zw * 40.; vec2 w = vec2(ns(q + t), ns(q + 7.3 - t)); float f = ns(q * .8 + 2.1 * w * bloom() + t * .7) ; return band(f * mix(3.6, 5.2, A.y) + length(p) * mix(.9, 1.4, A.z) - T * .24); }`,
-
-  /* folded into points, over and over */
-  facets: `vec3 form(vec2 p) {
-    float r = length(p), a = atan(p.y, p.x) + T * .05 * way(), n = floor(9. + A.x * 7.99), q = mix(1.30, 1.46, A.y), fl = T * .26, k = fract(fl), id = floor(fl); 
-    for (float j = -2.; j < 11.; j++) { float m = j - id, R = .52 * pow(q, j + k); float u = fract(a * n / TAU + .5 * mod(m, 2.)) * 2. - 1.; float tip = R * (1. - .40 * bloom() * pow(abs(u), mix(.92, 1.15, A.z))); float base = R / q * .56; if (r < tip + px * .5) { float x = (r - base) / (tip - base); float side = u > 0. ? .20 : -.12; vec3 c = fade(clamp(x * .92 + side * (1. - x * .5), 0., 1.), odd(m)); vec2 dd = vec2(tip - r, 0.); return c * mix(.5, 1., sm(0., px * 1.6, tip - r)); } } return fade(.3, 0.); }`,
-
-  /* a field of half moons */
-  beads: `vec3 form(vec2 p) {
-    float r = length(p), a = atan(p.y, p.x), n = floor(12. + A.x * 9.99), k = n / TAU, tw = (A.y - .5) * 1.2 * bloom(); vec2 g = vec2(a * k + log(r) * k * tw * .4, log(r) * k / .866 - T * .42); float row = floor(g.y); float best = 9.; vec2 loc = vec2(0); float id = 0.;
-    for (float i = -1.; i < 2.; i++) { float R = row + i; float x = g.x + .5 * mod(R, 2.); float cx = floor(x) + .5; vec2 v = vec2(x - cx, (g.y - R - .5) * .866); float d = length(v); if (d < best) { best = d; loc = v; id = R; } }
-    float rad = .47 + .02 * sin(T * 1.4 + id); vec2 L = normalize(vec2(.55, .85)); float ang = T * .5 * way() + id * .55; float x = .5 + .5 * dot(loc, vec2(cos(ang), sin(ang))) / rad; vec3 bg = fade(.04, 0.) * .7; float w = px * k / max(r, .05); return mix(bg, fade(x, odd(id)), clamp(.5 - (best - rad) / w, 0., 1.)); }`,
-
-  /* the whole eye turning */
-  globe: `vec3 form(vec2 p) {
-    float r = length(p), th = r / 2.5; vec3 d = vec3(p / max(r, 1e-4) * sin(th), cos(th)); float tl = mix(.5, 1.25, A.x) * bloom(); d.yz = rot(tl) * d.yz; d.xy = rot(A.y * TAU) * d.xy; float lon = atan(d.x, d.y), lat = asin(clamp(d.z, -1., 1.)); float n = 2. * floor(5. + A.z * 4.99); N_ = n; return band(lon * n / TAU + lat * mix(-1.6, 1.6, B.y) - T * .30); }`,
-
-  /* straight lines, pushed from behind */
-  swell: `vec3 form(vec2 p) {
-    float a0 = A.x * PI; vec2 q = rot(a0) * p; float r = length(p), b = bloom() * (1. + .10 * sin(T * .9)); float push = exp(-r * r * mix(.45, .9, A.y)); q *= 1. - .62 * push * b; q.x += .22 * sin(q.y * 1.3 + T * .4) * (1. - push); return band(q.x * mix(2.0, 3.0, A.z) - T * .26); }`,
-
-  /* wheels within wheels */
-  fan: `vec3 form(vec2 p) {
-    float r = length(p), a = atan(p.y, p.x), n = 2. * floor(4. + A.x * 4.99); N_ = n; float i = r < .78 ? 0. : r < 1.35 ? 1. : r < 2.2 ? 2. : 3.; float e = i < 1. ? .78 - r : i < 2. ? min(r - .78, 1.35 - r) : i < 3. ? min(r - 1.35, 2.2 - r) : r - 2.2; float s = mod(i, 2.) < .5 ? 1. : -1.; vec3 c = band(s * a * n / TAU + s * r * (A.y - .5) * 2.2 * bloom() + T * .16 * way() * (1. + .3 * i) + i * .5); return c * mix(.5, 1., sm(0., .05, e)); }`
-};

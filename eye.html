@@ -5,24 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>eye</title>
 <style>
-  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: white; color: black; font: 16px/20px Arial, Helvetica, sans-serif; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #b7988a; color: black; font: 16px/20px Arial, Helvetica, sans-serif; }
   .back { position: fixed; top: 23px; left: 20px; z-index: 10; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
-  /* The 16:9 picture. The script sizes it to fit the window. */
-  #eyes { position: fixed; touch-action: none; background: url(eye/still.webp) center / 100% 100%; }
+  /* The face fills the window, whatever its shape */
+  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=2) center / cover; }
 </style>
 </head>
 <body>
 
 <a class="back" href="index.html">Back</a>
-<canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll."></canvas>
+<canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll, and every blink gives them new irises."></canvas>
 
+<script src="eye/irises.js?v=2"></script>
 <script>
 /* ---------- Change these numbers ---------- */
-const SCROLL_PER_BLINK = 420;    // how far you scroll for one full blink, in pixels
-const FASTEST_BLINK    = 0.20;   // seconds, however fast you scroll
-const QUICKNESS        = 20;     // how quickly the eyes catch up with the cursor
-const REACH            = 0.62;   // how far the eyes can turn, in radians
+const CLOSE = 0.115, SHUT = 0.05, OPEN = 0.30;   // seconds a blink takes to close, stay shut, and open
+const SCROLL_PER_BLINK = 900;                    // while you keep scrolling, pixels between blinks
+const REST             = 0.65;                   // seconds the eyes stay open at the very least
+const QUICKNESS        = 20;                     // how quickly the eyes catch up with the cursor
+const REACH            = 0.62;                   // how far the eyes can turn, in radians
+/* The designs themselves are in eye/irises.js */
 
 
 const canvas = document.getElementById('eyes');
@@ -30,12 +33,13 @@ const gl = canvas.getContext('webgl2', { antialias: false });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const VERT = `#version 300 es
-in vec2 a; out vec2 p; void main() { p = a * vec2(1.66, .93375); gl_Position = vec4(a, 0., 1.); }`;
+in vec2 a; out vec2 p, scr; uniform vec4 view; void main() { scr = a; p = view.xy + a * view.zw; gl_Position = vec4(a, 0., 1.); }`;
 
 const FRAG = `#version 300 es
 precision highp float; precision highp sampler2DArray;
-in vec2 p; out vec4 o;
-uniform sampler2D face, lens, iris, white, light;
+in vec2 p, scr; out vec4 o;
+uniform sampler2D face, lens, iris, white, light, art;
+uniform vec4 design;                                // is there one, how much of the eye it covers, how much it glows, same way round in both eyes
 uniform sampler2DArray lids;
 uniform vec4 box; uniform float state, states, pupil, px, time;
 uniform vec3 edge[64]; uniform float open[24];      // resting lines of the lids; how closed each picture is
@@ -83,7 +87,7 @@ vec3 eyeball(vec2 q, int e, vec3 lit, float cover) {
   w *= mix(vec3(1.), vec3(.90, .80, .77), smoothstep(.27, .43, abs(q.x - c.x)));
 
   // iris: bend the line of sight through the dome, land on the iris behind it
-  vec3 col = w;
+  vec3 col = w; vec2 spot = a0.xy;
   float edge = 0.;
   if (z1 > -8.) {
     vec3 d = refract(vec3(0, 0, -1), n1, 1. / 1.336) * M, s = a1; 
@@ -99,7 +103,15 @@ vec3 eyeball(vec2 q, int e, vec3 lit, float cover) {
     ic = mix(vec3(.0035, .0035, .004), ic, smoothstep(pr - .035, pr + .045, r));
     ic *= lit;
     edge = smoothstep(IR + .016, IR - .020, ring);
-    col = mix(w, ic, edge * dome);
+    col = mix(w, ic, edge * dome); spot = mix(a0.xy, hit.xy, dome);
+  }
+  // or the design this blink brought
+  if (design.x > .5) {
+    vec2 P = spot / IR; float r = length(P); if (e == 0 && design.w < .5) P.x = -P.x;
+    vec4 s = texture(art, .5 + vec2(P.x, -P.y) / (2. * design.y), -.35); vec3 ink = clamp(s.rgb / max(s.a, .002), 0., 1.); ink = -log(1. - lin(ink) * .975) / 1.45;
+    float spill = step(1.2, design.y), in_ = mix(edge * dome, 1. - smoothstep(design.y * .90, design.y * .99, r), spill); in_ *= 1. - .85 * smoothstep(.36, .46, abs(q.x - c.x)) * spill;
+    vec3 l = mix(vec3(1.), lit * 1.42, .92) * (1. - .55 * smoothstep(.84, 1.03, r) * (1. - spill)); vec3 under = mix(w, w * .82, (1. - smoothstep(1., 1.1, r)) * spill * .5);
+    col = mix(under, ink * (l + design.z * .85), in_ * s.a);
   }
   // mirror
   vec3 rd = reflect(vec3(0, 0, -1), n); float fr = .022 + .978 * pow(1. - clamp(n.z, 0., 1.), 5.);
@@ -127,7 +139,7 @@ vec3 lit(vec2 uv) { float i = floor(state), f = state - i; vec2 s = clamp(uv, ve
   vec3 a = texture(light, vec2(s.x, (s.y + i) / states)).rgb, b = texture(light, vec2(s.x, (s.y + min(i + 1., states - 1.)) / states)).rgb; a = mix(a, b, f); return a * a * 2.; }
 
 void main() {
-  vec2 q = p; vec2 fuv = vec2(.5 + q.x / 3.32, .5 - q.y / 1.8675);
+  vec2 q = p; vec2 fuv = vec2(.5 + q.x / 3.32, .5 - q.y / 2.76);
   vec3 c = texture(face, fuv).rgb;
   float ax = abs(q.x);
   if (ax > box.x && ax < box.y && q.y > box.z && q.y < box.w) {
@@ -149,7 +161,7 @@ void main() {
   float sw = smoothstep(.10, 0., abs(q.x * .8 + q.y - (q.x < 0. ? -.62 : 1.02))) * .5 + smoothstep(.03, 0., abs(q.x * .8 + q.y - (q.x < 0. ? -.80 : .84))) * .35;
   c += g * vec3(.62, .85, .80) * (.012 + .040 * sw * smoothstep(-.9, .5, q.y));
   c = mix(c, c * c * (3. - 2. * c), .30) * vec3(1.005, .985, .97);                // photographic contrast
-  c *= 1. - .22 * dot(q / vec2(1.66, .934), q / vec2(1.66, .934)) * .5;
+  c *= 1. - .11 * dot(scr, scr);
   c += (hash(gl_FragCoord.xy + fract(time) * 61.) - .5) * .012;                   // a little film grain
   o = vec4(c, 1.);
 }`;
@@ -161,45 +173,89 @@ function program() {
     if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(h));
     gl.attachShader(g, h);
   }
-  gl.linkProgram(g); if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(g));
+  gl.bindAttribLocation(g, 0, 'a'); gl.linkProgram(g); if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(g));
   gl.useProgram(g); return g;
 }
-const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name)).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=2')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
 
 /* ---------- What the visitor does ---------- */
 const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0, vx: 0, vy: 0 };       // where the cursor is, where the eyes are, in picture units
-let scroll = 0, blink = 0, lastScroll = -9e9;                           // whole numbers are open, halves are closed
+const view = { x: 0, y: 0, w: 1.66, h: .934 };                          // the part of the face on screen
 
-function point(e) {
-  const r = canvas.getBoundingClientRect();
-  aim.x = ((e.clientX - r.left) / r.width - .5) * 3.32; aim.y = (.5 - (e.clientY - r.top) / r.height) * 1.8675;
-}
-canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());      // if the graphics card resets, start again
-canvas.addEventListener('webglcontextrestored', () => location.reload());
+function point(e) { aim.x = view.x + (e.clientX / innerWidth * 2 - 1) * view.w; aim.y = view.y - (e.clientY / innerHeight * 2 - 1) * view.h; }
 addEventListener('pointermove', point);
 addEventListener('pointerdown', point);
-document.documentElement.addEventListener('pointerleave', () => { aim.x = aim.y = 0; });
-function scrolled(px) { scroll = clamp(scroll + px / SCROLL_PER_BLINK, blink - 1.2, blink + 1.2); lastScroll = performance.now(); }
+document.documentElement.addEventListener('pointerleave', () => { aim.x = view.x; aim.y = 0; });
+
+canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());      // if the graphics card resets, start again
+canvas.addEventListener('webglcontextrestored', () => location.reload());
+
+/* A blink always plays from start to finish. Scrolling only decides when the next one starts. */
+const lid = { phase: 'open', t: 0, shut: 0, rest: 9, again: false, pace: 1 };
+function wink() { if (lid.phase === 'open' && lid.rest > .06) { lid.phase = 'closing'; lid.t = 0; lid.pace = .92 + Math.random() * .2; } else if (lid.phase !== 'open') lid.again = lid.phase === 'opening' && lid.t > OPEN * .6; }
+let went = 0, lastScroll = -9e9;
+function scrolled(px) {
+  const now = performance.now(); if (now - lastScroll > 170) went = SCROLL_PER_BLINK - 5;       // a new scroll blinks right away
+  lastScroll = now; went += Math.abs(px); if (went >= SCROLL_PER_BLINK && lid.phase === 'open' && lid.rest > REST) { went = 0; wink(); }
+}
 addEventListener('wheel', (e) => { e.preventDefault(); scrolled(e.deltaY * (e.deltaMode ? 20 : 1)); }, { passive: false });
 let finger = null;
 addEventListener('touchstart', (e) => { finger = e.touches[0].clientY; }, { passive: true });
-addEventListener('touchmove', (e) => { e.preventDefault(); const y = e.touches[0].clientY; scrolled((finger - y) * 1.6); finger = y; }, { passive: false });
-addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1, PageDown: 1, PageUp: -1, ' ': 1 }[e.key]; if (d) { e.preventDefault(); scroll = Math.round(blink) + d; lastScroll = -9e9; } });
+addEventListener('touchmove', (e) => { e.preventDefault(); const y = e.touches[0].clientY; scrolled((finger - y) * 2.2); finger = y; }, { passive: false });
+addEventListener('keydown', (e) => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' '].includes(e.key)) { e.preventDefault(); wink(); } });
+
+function blinking(dt, swap) {
+  lid.t += dt / lid.pace;
+  if (lid.phase === 'closing') { const x = Math.min(1, lid.t / CLOSE); lid.shut = x * x * (3 - 2 * x); if (x === 1) { lid.phase = 'shut'; lid.t = 0; swap(); } }
+  else if (lid.phase === 'shut') { lid.shut = 1; if (lid.t >= SHUT) { lid.phase = 'opening'; lid.t = 0; } }
+  else if (lid.phase === 'opening') { const x = Math.min(1, lid.t / OPEN); lid.shut = Math.pow(1 - x, 3) * (1 + 3 * x); if (x === 1) { lid.phase = 'open'; lid.rest = 0; lid.shut = 0; } }     // quick at first, then settling
+  else { lid.rest += dt; if (lid.again && lid.rest > .25) { lid.again = false; wink(); } }
+}
 
 /* ---------- Draw ---------- */
 function size() {
-  const w = Math.min(innerWidth, innerHeight * 16 / 9), h = w * 9 / 16, d = Math.min(devicePixelRatio || 1, 2);
-  Object.assign(canvas.style, { width: w + 'px', height: h + 'px', left: (innerWidth - w) / 2 + 'px', top: (innerHeight - h) / 2 + 'px' });
+  const w = innerWidth, h = innerHeight, a = w / h; view.x = view.y = 0; view.w = Math.min(1.66, 1.38 * a); view.h = view.w / a;
+  if (a < .95) { view.w = Math.min(.80, 1.38 * a); view.h = view.w / a; view.x = Math.min(1, 1.66 - view.w); }             // upright phones get one eye, up close
   if (!gl) return;
-  canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); gl.viewport(0, 0, canvas.width, canvas.height);
+  const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (w * h))); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
+}
+
+/* Keeps the current iris moving and gets the next one ready while the eyes are open */
+class Irises {
+  constructor() {
+    const tex = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+    this.N = 1024; this.shaderTex = tex(); gl.texStorage2D(gl.TEXTURE_2D, 11, gl.RGBA8, this.N, this.N); this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.shaderTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.padTex = tex(); this.pad = document.createElement('canvas'); this.pad.width = this.pad.height = 16; this.pen = this.pad.getContext('2d');
+    this.filmTex = gl.createTexture(); this.later = gl.getExtension('KHR_parallel_shader_compile'); this.made = {}; this.queue = []; this.now = null; this.next = null; this.seen = 0;
+    const want = location.hash.slice(1); if (DECK.includes(want)) this.queue = [want]; this.toBuild = Object.keys(SHADED);
+  }
+  deal() { if (!this.queue.length) { this.queue = new Dice(Math.random() * 2 ** 32).mix(DECK); if (this.queue[0] === this.last) this.queue.push(this.queue.shift()); } let i = this.queue.findIndex((k) => (k !== 'film' || this.filmReady()) && (!SHADED[k] || this.ready(k))); if (i < 0) i = this.queue.findIndex((k) => DRAWN[k]); if (i < 0) { this.queue = []; return this.deal(); } return this.last = this.queue.splice(i, 1)[0]; }
+  build(k) {                                      // shaders compile in the background so nothing stutters
+    if (this.made[k]) return; const m = this.made[k] = { g: gl.createProgram() }; for (const [t, src] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; out vec2 uv; void main() { uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, SHARED + SHADED[k].f]]) { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(m.g, h); if (t === gl.FRAGMENT_SHADER) m.h = h; }
+    gl.bindAttribLocation(m.g, 0, 'a'); gl.linkProgram(m.g);
+  }
+  ready(k) { const m = this.made[k]; if (!m || m.bad) return false; if (m.u) return true; if (this.later && !gl.getProgramParameter(m.g, this.later.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(m.g, gl.LINK_STATUS)) { m.bad = true; console.warn(k, gl.getShaderInfoLog(m.h)); return false; } m.u = {}; for (const n of ['T', 'E', 'A', 'B', 'C', 'L', 'film']) m.u[n] = gl.getUniformLocation(m.g, n); return true; }
+  prepare(k = this.deal(), seed = Math.random() * 2 ** 32) { const d = new Dice(seed), x = SHADED[k]; if (!x) { const q = DRAWN[k]; return { k, seed, E: q.E, same: q.same, glow: q.glow || 0, draw: q.make(d) }; } const c = colors(d, x.want), v = () => [d.r(), d.r(), d.r(), d.r()]; return { k, seed, E: x.E, same: x.same, glow: x.glow || 0, A: v(), B: v(), C: c.flat().map((n) => n / 255), film: x.film }; }
+  swap(t) { this.now = this.next || this.prepare(); this.next = null; this.start = t; this.seen++; this.wait = .45; if (this.now.draw) { const n = this.now.E > 1.2 ? 1536 : 1024; if (this.pad.width !== n) this.pad.width = this.pad.height = n; } if (this.now.film) this.film.play().catch(() => {}); else if (this.film && !this.film.paused) { this.film.pause(); this.film = null; } }
+  idle(dt) { if (this.toBuild.length && (this.tick = (this.tick || 0) + 1) % 8 === 0) this.build(this.toBuild.shift()); this.wait = (this.wait ?? .8) - dt; if (!this.next && this.wait < 0 && (this.toBuild.length < 12)) this.next = this.prepare(); if (!this.film && this.seen < 99 && (this.age = (this.age || 0) + dt) > 3) this.loadFilm(); }
+  loadFilm() { const f = this.film = document.createElement('video'); f.muted = f.loop = f.playsInline = true; f.preload = 'auto'; f.src = `videos/${new Dice(Math.random() * 2 ** 32).pick(['bike1', 'bike3', 'eurosummer', 'jaco', '114', 'tokyo', 'cherry-blossoms', 'taipei'])}.mp4`; f.addEventListener('loadedmetadata', () => { f.currentTime = f.duration * (.1 + .6 * Math.random()); }, { once: true }); }
+  filmReady() { return this.film && this.film.readyState >= 3 && !this.film.seeking; }
+  draw(T, look) {
+    const d = this.now; if (!d) return false; const t = T - this.start; gl.activeTexture(gl.TEXTURE6);
+    if (d.draw) { const c = this.pen, n = this.pad.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.setTransform(n / 2 / d.E, 0, 0, n / 2 / d.E, n / 2, n / 2); d.draw(c, t + 2, look); gl.bindTexture(gl.TEXTURE_2D, this.padTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.pad); }
+    else { const m = this.made[d.k], u = m.u; gl.useProgram(m.g); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.N, this.N);
+      if (d.film) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.filmTex); if (this.film.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.film); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); } gl.uniform1i(u.film, 7); gl.activeTexture(gl.TEXTURE6); }
+      gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform1f(u.T, t + 2); gl.uniform1f(u.E, d.E); gl.uniform4fv(u.A, d.A); gl.uniform4fv(u.B, d.B); gl.uniform3fv(u.C, d.C); gl.uniform2f(u.L, look[0], look[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.shaderTex); }
+    gl.generateMipmap(gl.TEXTURE_2D); return true;
+  }
 }
 
 (async () => {
   size(); addEventListener('resize', size);
   if (!gl) return;                                                      // very old browser: the still picture stays
-  const info = await (await fetch('eye/eye.json')).json(), n = info.states.length;
+  const info = await (await fetch('eye/eye.json?v=2')).json(), n = info.states.length;
   const g = program(), U = (k) => gl.getUniformLocation(g, k);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(g, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(g, 'a'), 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const names = ['face.webp', 'lens.webp', 'iris.webp', 'white.webp', 'light.webp'], all = await Promise.all([...names, ...info.states.map((_, i) => `lid${String(i).padStart(2, '0')}.webp`)].map(picture));
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   names.forEach((k, i) => {
@@ -214,27 +270,26 @@ function size() {
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.uniform1i(U('lids'), 5); gl.uniform4f(U('box'), ...info.box); gl.uniform1f(U('states'), n); gl.uniform3fv(U('edge'), info.edge); gl.uniform1fv(U('open'), info.states);
 
-  const at = { state: U('state'), pupil: U('pupil'), time: U('time'), look: U('look') };
-  let last = performance.now(), wide = .34;
-  window.eyes = { aim, eye, get blink() { return blink; }, get state() { return s; } }; let s = 2;
+  const at = { state: U('state'), time: U('time'), look: U('look'), view: U('view'), design: U('design') }; gl.uniform1i(U('art'), 6); gl.uniform1f(U('pupil'), .335);
+  const irises = new Irises(), clock0 = performance.now(); let last = clock0, s = 2, T = 0;
+  window.eyes = { aim, eye, lid, irises, wink, get state() { return s; } };
 
   const frame = (now) => {
-    const dt = Math.min(.04, (now - last) / 1000); last = now;
-    // eyes chase the cursor
+    const real = (now - last) / 1000, dt = Math.min(.034, real); last = now; T += dt;
+    blinking(dt, () => irises.swap(T));
+    if (lid.phase === 'open') irises.idle(dt);
+    // eyes chase the cursor, dipping a touch toward the nose as the lids come down
     for (const [k, v] of [['x', 'vx'], ['y', 'vy']]) { eye[v] += (QUICKNESS * QUICKNESS * (aim[k] - eye[k]) - 1.9 * QUICKNESS * eye[v]) * dt; eye[k] += eye[v] * dt; }
     const jx = .010 * Math.sin(now * .0011) * Math.sin(now * .0037 + 1), jy = .008 * Math.sin(now * .0013 + 2);          // never perfectly still
     const soft = (a, m) => m * Math.tanh(a / m), dist = 2.5, look = [];
-    for (const ex of [-1, 1]) look.push(soft(Math.atan2(eye.x + jx - ex * .20, dist), REACH), soft(Math.atan2(eye.y + jy, dist * .9), eye.y < 0 ? .36 : .27));
-    // scrolling opens and closes the lids; when it stops they finish opening
-    if (now - lastScroll > 130) scroll = Math.round(scroll);
-    const step = dt / FASTEST_BLINK, to = scroll - blink; blink += clamp(to * Math.min(1, dt * 26), -step, step); if (Math.abs(scroll - blink) < .002) blink = scroll;
-    const phase = blink - Math.floor(blink), shut = Math.pow(Math.sin(Math.PI * phase), 1.15);
+    for (const ex of [-1, 1]) look.push(soft(Math.atan2(eye.x + jx - ex * .20, dist), REACH) - ex * .03 * lid.shut, soft(Math.atan2(eye.y + jy, dist * .9), eye.y < 0 ? .36 : .27) - .07 * lid.shut);
     // the upper lid rides along when the eyes look up or down
-    const ride = clamp(-look[1] * 1.15, -.30, .32), amount = ride + (1 - ride) * shut;
+    const ride = clamp(-soft(Math.atan2(eye.y + jy, dist * .9), eye.y < 0 ? .36 : .27) * 1.15, -.30, .32), amount = ride + (1 - ride) * lid.shut;
     let i = 0; while (i < n - 2 && info.states[i + 1] < amount) i++;
     s = clamp(i + (amount - info.states[i]) / (info.states[i + 1] - info.states[i]), 0, n - 1);
-    wide += (.335 + .012 * Math.sin(now * .0009) + .008 * Math.sin(now * .0023) + .05 * shut - wide) * Math.min(1, dt * 3);
-    gl.uniform1f(at.state, s); gl.uniform1f(at.pupil, wide); gl.uniform1f(at.time, now / 1000 % 64); gl.uniform2fv(at.look, look);
+    const mine = irises.draw(T, [(look[0] + look[2]) / 2, (look[1] + look[3]) / 2]), d = irises.now;
+    gl.useProgram(g); gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(at.view, view.x, view.y, view.w, view.h); gl.uniform4f(at.design, mine ? 1 : 0, mine ? d.E : 1, mine ? d.glow : 0, mine && d.same ? 1 : 0);
+    gl.uniform1f(at.state, s); gl.uniform1f(at.time, now / 1000 % 64); gl.uniform2fv(at.look, look);
     gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

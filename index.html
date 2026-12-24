@@ -16,6 +16,9 @@
     gap: 32px;
   }
   p { margin: 0 0 20px; }
+  /* The little portrait. To make it bigger or smaller, change both 40s in the img tag below */
+  .me { display: flex; align-items: center; gap: 10px; height: 20px; }
+  .me img { flex: none; }
   a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
   a:hover, a:focus-visible { text-decoration: underline; }
 
@@ -29,7 +32,7 @@
 
   <!-- Left column -->
   <main>
-    <p>James Raymond is a designer.</p>
+    <p class="me"><img src="james.jpg" alt="Portrait of James Raymond" width="40" height="40">James Raymond is a designer.</p>
 
     <p>
       Contact:<br>

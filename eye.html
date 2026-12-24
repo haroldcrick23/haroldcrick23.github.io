@@ -281,7 +281,7 @@ function rubbing(worlds, T) {
 /* ---------- Draw ---------- */
 function size() {
   const w = innerWidth, h = innerHeight, a = w / h; view.x = view.y = 0; view.w = Math.min(1.66, 1.38 * a); view.h = view.w / a;
-  if (a < .95) { view.w = Math.min(.80, 1.38 * a); view.h = view.w / a; view.x = Math.min(1, 1.66 - view.w); }             // upright phones get one eye, up close
+  if (a < .95) { view.w = Math.min(.63, 1.38 * a); view.h = view.w / a; view.x = Math.min(1, 1.66 - view.w); }             // upright phones get one eye, up close
   if (!gl) return;
   const d = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5e6 / (w * h))); canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
 }
@@ -308,7 +308,7 @@ class Worlds {
   }
   ready(k) { const m = this.made[k]; if (!m || m.bad) return false; if (m.u) return true; if (this.later && !gl.getProgramParameter(m.g, this.later.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(m.g, gl.LINK_STATUS)) { m.bad = true; console.warn(k, gl.getShaderInfoLog(m.h)); return false; } m.u = {}; for (const n of ['T', 'e', 'A', 'B', 'C', 'M', 'L', 'film', 'still']) m.u[n] = gl.getUniformLocation(m.g, n); return true; }
   warm(k) { if (!this.ready(k) || this.made[k].warm) return false; this.made[k].warm = true; this.shade(this.shaded(k, 1), 1, null, 8); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return true; }      // the first use of a shader is slow, so use each once early
-  shaded(k, seed) { const x = SHADED[k], d = new Dice(seed), c = colors(d, 'vivid'), v = () => [d.r(), d.r(), d.r(), d.r()]; return { k, seed, wet: x.wet, mood: x.mood, A: v(), B: v(), C: c.flat().map((n) => n / 255), film: x.film, ready: true }; }
+  shaded(k, seed) { const x = SHADED[k], d = new Dice(seed), c = colors(d, 'vivid'), v = () => [d.r(), d.r(), d.r(), d.r()]; return { k, seed, wet: x.wet, mood: x.mood, A: v().map((n, i) => (i === 1 && k === 'creature' && view.x > .3 ? .9 : n)), B: v(), C: c.flat().map((n) => n / 255), film: x.film, ready: true }; }
   prepare(k = this.deal(), seed = Math.floor(Math.random() * 2 ** 32)) { if (SHADED[k]) return this.shaded(k, seed); const q = DRAWN[k], id = ++this.ids; this.painter.postMessage({ make: k, id, seed, t: 0, s: this.s || { aim: [0, 0], vel: [0, 0], look: [0, 0, 0, 0] } }); return { k, id, seed, wet: q.wet, mood: q.mood, asked: true }; }
   take(d, t) { this.now?.fresh?.close(); this.now = d; this.start = t; if (d?.film) this.film.play().catch(() => {}); else if (this.film && !this.film.paused) { this.film.pause(); this.film = null; } }
   swap(t) {

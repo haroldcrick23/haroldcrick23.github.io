@@ -9,7 +9,7 @@
   .back { position: fixed; top: 23px; left: 20px; z-index: 10; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
   /* The face fills the window, whatever its shape */
-  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=2) center / cover; }
+  #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=3) center / cover; }
 </style>
 </head>
 <body>
@@ -17,7 +17,7 @@
 <a class="back" href="index.html">Back</a>
 <canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll, and every blink gives them new irises."></canvas>
 
-<script src="eye/irises.js?v=2"></script>
+<script src="eye/irises.js?v=3"></script>
 <script>
 /* ---------- Change these numbers ---------- */
 const CLOSE = 0.115, SHUT = 0.05, OPEN = 0.30;   // seconds a blink takes to close, stay shut, and open
@@ -176,7 +176,7 @@ function program() {
   gl.bindAttribLocation(g, 0, 'a'); gl.linkProgram(g); if (!gl.getProgramParameter(g, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(g));
   gl.useProgram(g); return g;
 }
-const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=2')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+const picture = async (name) => createImageBitmap(await (await fetch('eye/' + name + '?v=3')).blob(), { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
 
 /* ---------- What the visitor does ---------- */
 const aim = { x: 0, y: 0 }, eye = { x: 0, y: 0, vx: 0, vy: 0 };       // where the cursor is, where the eyes are, in picture units
@@ -225,37 +225,50 @@ class Irises {
   constructor() {
     const tex = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
     this.N = 1024; this.shaderTex = tex(); gl.texStorage2D(gl.TEXTURE_2D, 11, gl.RGBA8, this.N, this.N); this.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.shaderTex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    this.padTex = tex(); this.pad = document.createElement('canvas'); this.pad.width = this.pad.height = 16; this.pen = this.pad.getContext('2d');
-    this.filmTex = gl.createTexture(); this.later = gl.getExtension('KHR_parallel_shader_compile'); this.made = {}; this.queue = []; this.now = null; this.next = null; this.seen = 0;
-    const want = location.hash.slice(1); if (DECK.includes(want)) this.queue = [want]; this.toBuild = Object.keys(SHADED);
+    this.padTex = tex(); this.filmTex = gl.createTexture(); this.later = gl.getExtension('KHR_parallel_shader_compile'); this.made = {}; this.queue = []; this.now = this.next = null; this.seen = 0; this.ids = 0; this.wait = .3;
+    const want = location.hash.slice(1); if (DECK.includes(want)) this.queue = [want];
+    this.painter = new Worker('eye/irises.js?v=3'); this.painter.onmessage = ({ data: { id, b } }) => { const d = [this.now, this.next].find((x) => x && x.id === id); if (!d) return b.close(); d.fresh?.close(); d.fresh = b; d.ready = true; d.asked = false; };
+    for (const k in SHADED) this.build(k);                   // shaders compile in the background while the pictures load
   }
-  deal() { if (!this.queue.length) { this.queue = new Dice(Math.random() * 2 ** 32).mix(DECK); if (this.queue[0] === this.last) this.queue.push(this.queue.shift()); } let i = this.queue.findIndex((k) => (k !== 'film' || this.filmReady()) && (!SHADED[k] || this.ready(k))); if (i < 0) i = this.queue.findIndex((k) => DRAWN[k]); if (i < 0) { this.queue = []; return this.deal(); } return this.last = this.queue.splice(i, 1)[0]; }
-  build(k) {                                      // shaders compile in the background so nothing stutters
-    if (this.made[k]) return; const m = this.made[k] = { g: gl.createProgram() }; for (const [t, src] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; out vec2 uv; void main() { uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, SHARED + SHADED[k].f]]) { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(m.g, h); if (t === gl.FRAGMENT_SHADER) m.h = h; }
+  deal() {
+    if (!this.queue.length) { this.queue = new Dice(Math.random() * 2 ** 32).mix(DECK); if (this.queue[0] === this.last) this.queue.push(this.queue.shift()); }
+    let i = this.queue.findIndex((k) => (k !== 'film' || this.filmReady()) && (DRAWN[k] || this.ready(k))); if (i < 0) { this.queue = []; return this.deal(); } return this.last = this.queue.splice(i, 1)[0];
+  }
+  build(k) {
+    const m = this.made[k] = { g: gl.createProgram() }; for (const [t, src] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; out vec2 uv; void main() { uv = a * .5 + .5; gl_Position = vec4(a, 0., 1.); }'], [gl.FRAGMENT_SHADER, SHARED + SHADED[k].f]]) { const h = gl.createShader(t); gl.shaderSource(h, src); gl.compileShader(h); gl.attachShader(m.g, h); if (t === gl.FRAGMENT_SHADER) m.h = h; }
     gl.bindAttribLocation(m.g, 0, 'a'); gl.linkProgram(m.g);
   }
   ready(k) { const m = this.made[k]; if (!m || m.bad) return false; if (m.u) return true; if (this.later && !gl.getProgramParameter(m.g, this.later.COMPLETION_STATUS_KHR)) return false; if (!gl.getProgramParameter(m.g, gl.LINK_STATUS)) { m.bad = true; console.warn(k, gl.getShaderInfoLog(m.h)); return false; } m.u = {}; for (const n of ['T', 'E', 'A', 'B', 'C', 'L', 'film']) m.u[n] = gl.getUniformLocation(m.g, n); return true; }
-  prepare(k = this.deal(), seed = Math.random() * 2 ** 32) { const d = new Dice(seed), x = SHADED[k]; if (!x) { const q = DRAWN[k]; return { k, seed, E: q.E, same: q.same, glow: q.glow || 0, draw: q.make(d) }; } const c = colors(d, x.want), v = () => [d.r(), d.r(), d.r(), d.r()]; return { k, seed, E: x.E, same: x.same, glow: x.glow || 0, A: v(), B: v(), C: c.flat().map((n) => n / 255), film: x.film }; }
-  swap(t) { this.now = this.next || this.prepare(); this.next = null; this.start = t; this.seen++; this.wait = .45; if (this.now.draw) { const n = this.now.E > 1.2 ? 1536 : 1024; if (this.pad.width !== n) this.pad.width = this.pad.height = n; } if (this.now.film) this.film.play().catch(() => {}); else if (this.film && !this.film.paused) { this.film.pause(); this.film = null; } }
-  idle(dt) { if (this.toBuild.length && (this.tick = (this.tick || 0) + 1) % 8 === 0) this.build(this.toBuild.shift()); this.wait = (this.wait ?? .8) - dt; if (!this.next && this.wait < 0 && (this.toBuild.length < 12)) this.next = this.prepare(); if (!this.film && this.seen < 99 && (this.age = (this.age || 0) + dt) > 3) this.loadFilm(); }
+  warm(k) { if (!this.ready(k) || this.made[k].warm) return false; this.made[k].warm = true; this.shade(this.shaded(k, 1), 0, [0, 0], 8); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); return true; }      // the first use of a shader is slow, so use each once early
+  shaded(k, seed) { const x = SHADED[k], d = new Dice(seed), c = colors(d, x.want), v = () => [d.r(), d.r(), d.r(), d.r()]; return { k, seed, E: x.E, same: x.same, glow: x.glow || 0, A: v(), B: v(), C: c.flat().map((n) => n / 255), film: x.film, ready: true }; }
+  prepare(k = this.deal(), seed = Math.floor(Math.random() * 2 ** 32)) { if (SHADED[k]) return this.shaded(k, seed); const q = DRAWN[k], id = ++this.ids; this.painter.postMessage({ make: k, id, seed, t: 2, look: [0, 0] }); return { k, id, seed, E: q.E, same: q.same, glow: q.glow || 0, asked: true }; }
+  swap(t) {
+    let d = this.next; if (d && d.ready) this.next = null; else { const k = new Dice(Math.random() * 2 ** 32).mix(Object.keys(SHADED)).find((k) => k !== 'film' && k !== this.now?.k && this.ready(k)); if (!k) return; d = this.shaded(k, Math.floor(Math.random() * 2 ** 32)); }      // never wait: if the next isn't ready, a shader is
+    this.now?.fresh?.close(); this.now = d; this.start = t; this.seen++; this.wait = .15; if (d.film) this.film.play().catch(() => {}); else if (this.film && !this.film.paused) { this.film.pause(); this.film = null; }
+  }
+  idle(dt) { this.wait -= dt; this.age = (this.age || 0) + dt; if (!this.next && this.wait < 0) this.next = this.prepare(); if (!this.film && this.age > 3) this.loadFilm(); if (this.age > .5 && (this.tick = (this.tick || 0) + 1) % 40 === 0) for (const k in SHADED) if (this.warm(k)) break; }
   loadFilm() { const f = this.film = document.createElement('video'); f.muted = f.loop = f.playsInline = true; f.preload = 'auto'; f.src = `videos/${new Dice(Math.random() * 2 ** 32).pick(['bike1', 'bike3', 'eurosummer', 'jaco', '114', 'tokyo', 'cherry-blossoms', 'taipei'])}.mp4`; f.addEventListener('loadedmetadata', () => { f.currentTime = f.duration * (.1 + .6 * Math.random()); }, { once: true }); }
   filmReady() { return this.film && this.film.readyState >= 3 && !this.film.seeking; }
+  shade(d, t, look, n = this.N) {
+    const u = this.made[d.k].u; gl.useProgram(this.made[d.k].g); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, n, n);
+    if (d.film) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.filmTex); if (this.film && this.film.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.film); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); } gl.uniform1i(u.film, 7); }
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform1f(u.T, t + 2); gl.uniform1f(u.E, d.E); gl.uniform4fv(u.A, d.A); gl.uniform4fv(u.B, d.B); gl.uniform3fv(u.C, d.C); gl.uniform2f(u.L, look[0], look[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); if (n === 8) return; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.shaderTex); gl.generateMipmap(gl.TEXTURE_2D);
+  }
   draw(T, look) {
-    const d = this.now; if (!d) return false; const t = T - this.start; gl.activeTexture(gl.TEXTURE6);
-    if (d.draw) { const c = this.pen, n = this.pad.width; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.setTransform(n / 2 / d.E, 0, 0, n / 2 / d.E, n / 2, n / 2); d.draw(c, t + 2, look); gl.bindTexture(gl.TEXTURE_2D, this.padTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.pad); }
-    else { const m = this.made[d.k], u = m.u; gl.useProgram(m.g); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.N, this.N);
-      if (d.film) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.filmTex); if (this.film.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.film); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); } gl.uniform1i(u.film, 7); gl.activeTexture(gl.TEXTURE6); }
-      gl.bindTexture(gl.TEXTURE_2D, null); gl.uniform1f(u.T, t + 2); gl.uniform1f(u.E, d.E); gl.uniform4fv(u.A, d.A); gl.uniform4fv(u.B, d.B); gl.uniform3fv(u.C, d.C); gl.uniform2f(u.L, look[0], look[1]); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, this.shaderTex); }
-    gl.generateMipmap(gl.TEXTURE_2D); return true;
+    const d = this.now; if (!d) return false; const t = T - this.start; if (!d.id) { this.shade(d, t, look); return true; }
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, this.padTex);
+    if (d.fresh) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.fresh); gl.generateMipmap(gl.TEXTURE_2D); d.fresh.close(); d.fresh = null; }
+    if (!d.asked) { d.asked = true; this.painter.postMessage({ id: d.id, t: t + 2, look }); } return true;
   }
 }
 
 (async () => {
   size(); addEventListener('resize', size);
   if (!gl) return;                                                      // very old browser: the still picture stays
-  const info = await (await fetch('eye/eye.json?v=2')).json(), n = info.states.length;
-  const g = program(), U = (k) => gl.getUniformLocation(g, k);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const irises = new Irises();
+  const info = await (await fetch('eye/eye.json?v=3')).json(), n = info.states.length;
+  const g = program(), U = (k) => gl.getUniformLocation(g, k);
   const names = ['face.webp', 'lens.webp', 'iris.webp', 'white.webp', 'light.webp'], all = await Promise.all([...names, ...info.states.map((_, i) => `lid${String(i).padStart(2, '0')}.webp`)].map(picture));
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   names.forEach((k, i) => {
@@ -271,7 +284,8 @@ class Irises {
   gl.uniform1i(U('lids'), 5); gl.uniform4f(U('box'), ...info.box); gl.uniform1f(U('states'), n); gl.uniform3fv(U('edge'), info.edge); gl.uniform1fv(U('open'), info.states);
 
   const at = { state: U('state'), time: U('time'), look: U('look'), view: U('view'), design: U('design') }; gl.uniform1i(U('art'), 6); gl.uniform1f(U('pupil'), .335);
-  const irises = new Irises(), clock0 = performance.now(); let last = clock0, s = 2, T = 0;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); const warmBy = performance.now() + 700; for (const k in SHADED) { if (performance.now() > warmBy) break; irises.warm(k); } gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(g);
+  let last = performance.now(), s = 2, T = 0;
   window.eyes = { aim, eye, lid, irises, wink, get state() { return s; } };
 
   const frame = (now) => {

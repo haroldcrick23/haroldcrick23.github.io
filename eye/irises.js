@@ -47,7 +47,7 @@ function colors(d, want) {                       // want: 'dark', 'pale' or noth
    ------------------------------------------------------------ */
 const disc = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, max(r, 0), 0, TAU); c.fill(); };
 const ring = (c, r, w, s, x = 0, y = 0) => { c.strokeStyle = s; c.lineWidth = w; c.beginPath(); c.arc(x, y, max(r, 0), 0, TAU); c.stroke(); };
-const layer = (px, paint, E) => { const k = new OffscreenCanvas(px, px), c = k.getContext('2d'); c.translate(px / 2, px / 2); c.scale(px / 2 / E, px / 2 / E); paint(c); return (t, a = 0) => { t.save(); t.rotate(a); t.drawImage(k, -E, -E, 2 * E, 2 * E); t.restore(); }; };
+const layer = (px, paint, E) => { const k = new OffscreenCanvas(px, px), c = k.getContext('2d', { willReadFrequently: true }); c.translate(px / 2, px / 2); c.scale(px / 2 / E, px / 2 / E); paint(c); return (t, a = 0) => { t.save(); t.rotate(a); t.drawImage(k, -E, -E, 2 * E, 2 * E); t.restore(); }; };
 const spokes = (c, n, f) => { for (let i = 0; i < n; i++) { c.save(); c.rotate(i / n * TAU); f(i); c.restore(); } };
 const glow = (c, r0, r1, stops) => { const g = c.createRadialGradient(0, 0, r0, 0, 0, r1); stops.forEach(([p, s]) => g.addColorStop(p, s)); return g; };
 
@@ -163,8 +163,11 @@ const DRAWN = {
   type: { E: 1.06, same: 1, make(d) {
     const pal = colors(d), pale = lum(pal[0]) > .5, words = 'JAMES RAYMOND IS A DESIGNER. ', rows = d.i(3, 6), face = d.pick(['bold ', '', '900 ', 'italic bold ']) + '100px Arial, Helvetica, sans-serif', heavy = d.yes(.4), inks = d.mix(pal.slice(1, 5)), one = d.yes(.45), dot = d.f(.27, .34);
     const lines = [...Array(rows)].map((_, i) => ({ r: lerp(dot + .055, .985, i / rows), h: (.985 - dot - .055) / rows, v: (i % 2 ? -1 : 1) * d.f(.05, .22), off: d.f(0, 6), ink: one ? pal[5] : inks[i % 4] }));
-    return (c, t) => { disc(c, 0, 0, 1.05, css(heavy ? pal[1] : pal[0])); const paper = heavy ? pal[1] : pal[0]; c.font = face; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-      for (const l of lines) { if (l.w === undefined) { let w = 0; l.g = [...words].map((s) => { const m = c.measureText(s).width / 100; w += m; return [s, m]; }); l.w = w; } const z = l.h * 1.16, R = l.r + l.h * .10, n = max(1, Math.round(TAU * (R + z * .3) / (l.w * z))), k = TAU / (n * l.w); let a = l.off + l.v * t; const ink = abs(lum(l.ink) - lum(paper)) < .22 ? (lum(paper) > .5 ? pal[5] : [250, 248, 242]) : l.ink; c.fillStyle = css(ink); for (let j = 0; j < n; j++) for (const [s, m] of l.g) { c.save(); c.rotate(a + m * k / 2); c.translate(0, -R); c.scale(z / 100 * (k * (R + z * .3)) / z, z / 100); c.fillText(s, 0, 0); c.restore(); a += m * k; } }
+    const paper = heavy ? pal[1] : pal[0];
+    for (const l of lines) l.pic = layer(1024, (c) => { c.font = face; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      { if (l.w === undefined) { let w = 0; l.g = [...words].map((s) => { const m = c.measureText(s).width / 100; w += m; return [s, m]; }); l.w = w; } const z = l.h * 1.16, R = l.r + l.h * .10, n = max(1, Math.round(TAU * (R + z * .3) / (l.w * z))), k = TAU / (n * l.w); let a = 0; const ink = abs(lum(l.ink) - lum(paper)) < .22 ? (lum(paper) > .5 ? pal[5] : [250, 248, 242]) : l.ink; c.fillStyle = css(ink); for (let j = 0; j < n; j++) for (const [s, m] of l.g) { c.save(); c.rotate(a + m * k / 2); c.translate(0, -R); c.scale(z / 100 * (k * (R + z * .3)) / z, z / 100); c.fillText(s, 0, 0); c.restore(); a += m * k; } }
+    }, 1.06);
+    return (c, t) => { disc(c, 0, 0, 1.05, css(paper)); for (const l of lines) l.pic(c, l.off + l.v * t);
       disc(c, 0, 0, dot * (1 + .03 * sin(t * 1.4)), css(lum(paper) > .22 ? pal[5] : (pale ? pal[5] : light(pal[2], .1)))); };
   } },
 
@@ -373,7 +376,7 @@ const SHADED = {
 
   /* liquid metal */
   chrome: { E: 1.06, glow: .1, f: `vec3 sky(vec3 d) { float y = d.y; vec3 c = y > 0. ? mix(vec3(.94, .96, 1.), mix(vec3(.20, .34, .62), C[1], .55), pow(y, .55)) : mix(vec3(.10, .08, .12), mix(vec3(.62, .52, .46), C[2], .55), pow(-y, .7)); c = mix(c, vec3(.02), sm(.16, .02, abs(y + .06))); c += sm(.10, .0, abs(y - .42 - .1 * sin(d.x * 4.))) * .5; return c; }
-    float hf(vec2 p) { float r = length(p), a = atan(p.y, p.x); float n = fbm(p * (1.6 + A.x * 1.5) + B.xy * 20. + T * .10); return .16 * sin(r * (13. + 10. * A.y) + n * 7. * A.z - T * 1.1) + .30 * n + .05 * sin(a * floor(3. + B.z * 6.) + T * .4) ; }
+    float hf(vec2 p) { float r = length(p), a = atan(p.y, p.x); float n = soft(p * (1.1 + A.x * .9) + B.xy * 20. + T * .10); return .16 * sin(r * (13. + 10. * A.y) + n * 7. * A.z - T * 1.1) + .30 * n + .05 * sin(a * floor(3. + B.z * 6.) + T * .4) ; }
     vec4 art(vec2 p) { float r = length(p), e = .006, R = .32; float h = hf(p); vec3 n = normalize(vec3(-(hf(p + vec2(e, 0)) - h) / e, -(hf(p + vec2(0, e)) - h) / e, 1.35)); vec3 c = sky(reflect(vec3(0, 0, -1), n)); 
       float d = r - R; if (r < R + .02) { vec2 q = p / R; float z = sqrt(max(0., 1. - dot(q, q))); vec3 m = vec3(q, z), f = reflect(vec3(0, 0, -1), m); vec3 b = sky(f) * .30; b = mix(b, vec3(.01), .55 * z); b += pow(max(dot(f, normalize(vec3(-.5, .6, .62))), 0.), 40.) * 1.2; c = mix(c, b, aa(d)); } c *= 1. - .75 * exp(-pow(d / .035, 2.)) * step(0., d); return vec4(c, 1.); }` },
 
@@ -413,3 +416,14 @@ const SHADED = {
     float w1 = fwidth(fract(k1) > .02 && fract(k1) < .98 ? k1 : 0.) + .03, w2 = fwidth(k2) + .03; if (m > .5 && m < 1.5) { w1 = .05 / max(r, .05); w2 = w1; } float l1 = sm(.25 - w1, .25 + w1, abs(fract(k1) - .5)), l2 = sm(.25 - w2, .25 + w2, abs(fract(k2) - .5)); vec3 bg = A.w < .5 ? C[0] : C[5]; bool lite = dot(bg, vec3(.33)) > .5; vec3 c = bg; if (lite) { c *= mix(vec3(1), C[1], l1); c *= mix(vec3(1), C[2], l2); } else { c += C[1] * l1 * .85; c += C[2] * l2 * .85; }
     float R = .31; c = mix(c, C[5] * .5, aa(r - R)); c = mix(c, mix(C[3], vec3(1), .1), aa(abs(r - R * (.35 + .5 * fract(T * .15))) - .010) * sm(1., .7, r / R)); return vec4(c, 1.); }` }
 };
+
+
+/* ------------------------------------------------------------
+   The drawn designs are painted on a separate thread, so a
+   complicated one can never hold up a blink.
+   ------------------------------------------------------------ */
+if (typeof document === 'undefined') {
+  const made = new Map(), pads = {};
+  const paint = (id, t, look) => { const m = made.get(id); if (!m) return; const n = m.E > 1.2 ? 1280 : 900, k = pads[n] ??= new OffscreenCanvas(n, n), c = m.c = k.getContext('2d', { willReadFrequently: true }); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, n, n); c.setTransform(n / 2 / m.E, 0, 0, n / 2 / m.E, n / 2, n / 2); m.draw(c, t, look); const b = k.transferToImageBitmap(); postMessage({ id, b }, [b]); };
+  onmessage = ({ data: q }) => { if (q.make) { made.set(q.id, { E: DRAWN[q.make].E, draw: DRAWN[q.make].make(new Dice(q.seed)) }); for (const id of made.keys()) if (id < q.id - 2) made.delete(id); } paint(q.id, q.t, q.look); };
+}

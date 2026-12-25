@@ -1,5 +1,5 @@
 import * as T from './three.js?v=5';
-import { PAGES } from './pages.js?v=3';
+import { PAGES } from './pages.js?v=4';
 import { makeKnife, DESIGNS } from './knife.js?v=2';
 
 /* ---------- Things you can change ---------- */
@@ -37,13 +37,23 @@ function rule(x) {                                                   // wide rul
   x.strokeStyle = 'rgba(222,86,100,.72)'; x.lineWidth = 2.7; x.beginPath(); x.moveTo(3.1 * cm, 0); x.lineTo(3.1 * cm, PH); x.stroke(); }
 const asTexture = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const sheetOf = (draw) => { const c = document.createElement('canvas'); c.width = PW; c.height = PH; const x = c.getContext('2d'); x.drawImage(grainy, 0, 0); draw(x); return asTexture(c); };
-const blank = sheetOf(rule), bare = sheetOf(() => {}), drawn = new Map();
-function page(n) {                                                   // the picture for page n
-  const p = PAGES[n]; if (!p || n < 1 || n > SHEETS * 2) return n < 1 || n > SHEETS * 2 ? bare : blank; if (drawn.has(n)) return drawn.get(n);
-  const t = sheetOf((x) => { if (!p.image || p.ruled) rule(x); if (p.text) { const cm = PW / 18.4; x.fillStyle = '#22242c'; x.font = `${.62 * cm}px "Bradley Hand", "Segoe Print", cursive`; p.text.split('\n').forEach((l, i) => x.fillText(l, 3.4 * cm, (3.1 + .87 * i - .14) * cm)); } });
-  drawn.set(n, t); if (p.image) { const im = new Image(); im.onload = () => { const x = t.image.getContext('2d'), k = Math.max(PW / im.width, PH / im.height); if (p.ruled) x.drawImage(im, 0, 0, PW, PH); else x.drawImage(im, (PW - im.width * k) / 2, (PH - im.height * k) / 2, im.width * k, im.height * k); t.needsUpdate = true; }; im.src = p.image; } return t; }
+const bare = sheetOf(() => {}), drawn = new Map(), art = new Map(), dressed = new Set();      // bare: plain white paper
+const SMALL = Math.min(screen.width, screen.height) < 700, file = (u) => SMALL ? u.replace('/pages/', '/pages/small/') : u;
+function written(n, p) { if (!drawn.has(n)) drawn.set(n, sheetOf((x) => { if (p.ruled) rule(x); const cm = PW / 18.4; x.fillStyle = '#22242c'; x.font = `${.62 * cm}px "Bradley Hand", "Segoe Print", cursive`; (p.text || '').split('\n').forEach((l, i) => x.fillText(l, 3.4 * cm, (3.1 + .87 * i - .14) * cm)); })); return drawn.get(n); }
+function look(n, loose) { const p = n >= 1 && n <= SHEETS * 2 && PAGES[n]; if (!p) return bare; const u = loose && p.sheer || p.image; return u ? art.get(u)?.t || bare : written(n, p); }      // the picture for page n, or white paper until it is here
+function show(m, n, loose = false) { m.userData.n = n; m.userData.loose = loose; dressed.add(m); m.map = m.emissiveMap = look(n, loose); }
+async function fetchArt(u) {                                          // decoded away from the main thread, so a page turn never waits for it
+  const a = { t: null }; art.set(u, a); try { const b = await (await fetch(file(u))).blob(), im = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }), t = new T.Texture(im); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; a.wait = t; } catch (e) { a.failed = true; } return a; }
+function hang(a) { renderer.initTexture(a.wait); a.t = a.wait; a.wait = null; for (const m of dressed) m.map = m.emissiveMap = look(m.userData.n, m.userData.loose); }
+let busy = false, nextLook = 0;
+function tend(dt) {                                                   // fetch the pages just ahead and just behind, nearest first; forget the ones far away
+  const still = !state.trick && !right.act && !left.act && !leaves.some((l) => l.live), here = Math.max(0, turned) * 2 + .5; for (const a of art.values()) if (a.wait && (still || ++a.late > 90)) { hang(a); return; } else if (a.wait) a.late ??= 0;
+  if (busy || (nextLook -= dt) > 0) return; nextLook = .08; let best = null, far = 15;
+  for (const k in PAGES) { const d = Math.abs(k - here) - (k > here ? 1 : 0); for (const u of [PAGES[k].image, PAGES[k].sheer]) if (u) { const a = art.get(u); if (!a && d < far) { far = d; best = u; } else if (a && a.t && d > 24) { a.t.image.close?.(); a.t.dispose(); art.delete(u); } } }
+  if (best) { busy = true; fetchArt(best).then(() => { busy = false; }); } }
 
-const paperMat = (side) => { const m = new T.MeshStandardMaterial({ map: blank, roughness: .94, side, shadowSide: T.DoubleSide, envMapIntensity: 1.25, emissive: 0xfffaf0, emissiveIntensity: .07 }); return m; };
+const WHITE = new T.Color(1.06, 1.095, 1.14);                          // the window is a little warm; the paper should not be
+const paperMat = (side, sheer) => new T.MeshStandardMaterial({ color: WHITE, map: bare, emissiveMap: bare, roughness: sheer ? .55 : .94, side, shadowSide: T.DoubleSide, envMapIntensity: 1.34, emissive: 0xfffdfa, emissiveIntensity: sheer ? .135 : .08, transparent: !!sheer, depthWrite: !sheer });      // sheer: tracing paper
 const halfAt = (s) => { const d = s - (W - R_CORNER); return d <= 0 ? H / 2 : H / 2 - R_CORNER + Math.sqrt(Math.max(0, R_CORNER * R_CORNER - d * d)); };
 
 /* ---------- The body of the book ----------
@@ -85,9 +95,10 @@ const mirrored = (g) => { const m = new T.BufferGeometry(); m.setAttribute('posi
    It is sewn in at the spine, rests on whatever is under it, and goes where a thumb takes it */
 const CN = 18, CR = 5, CL = W / CN;
 class Leaf {
-  constructor() { this.g = sheetGeometry(); this.g.computeVertexNormals(); this.g2 = mirrored(this.g); this.front = new T.Mesh(this.g, paperMat(T.FrontSide)); this.back = new T.Mesh(this.g2, paperMat(T.BackSide)); this.group = new T.Group(); this.group.add(this.front, this.back); for (const m of [this.front, this.back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } this.back.castShadow = false; this.group.visible = false; bookGroup.add(this.group);
+  constructor() { this.g = sheetGeometry(); this.g.computeVertexNormals(); this.g2 = mirrored(this.g); this.front = new T.Mesh(this.g, paperMat(T.FrontSide)); this.back = new T.Mesh(this.g2, paperMat(T.BackSide)); this.group = new T.Group(); this.group.add(this.front, this.back); for (const m of [this.front, this.back]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; } this.back.castShadow = false; this.kinds = [[this.front.material, this.back.material], [paperMat(T.FrontSide, true), paperMat(T.BackSide, true)]]; this.group.visible = false; bookGroup.add(this.group);
     this.p = new Float32Array((CN + 1) * CR * 2); this.o = new Float32Array(this.p.length); this.live = false; this.pin = null; this.acc = 0; }
-  put(sheet, from) { this.sheet = sheet; this.front.material.map = page(sheet * 2 + 1); this.back.material.map = page(sheet * 2 + 2); this.group.visible = this.live = true; this.age = 0; this.calmFor = 0; this.pin = null; this.goal = this.drop = 0; const o = side[from]; for (let j = 0; j < CR; j++) for (let i = 0; i <= CN; i++) { const [x, y] = onSide(o, i * CL, .003), k = (j * (CN + 1) + i) * 2; this.p[k] = this.o[k] = x * o.sg; this.p[k + 1] = this.o[k + 1] = y; } }
+  dress(sheet, sheer = !!PAGES[sheet * 2 + 1]?.sheer) { this.sheet = sheet; [this.front.material, this.back.material] = this.kinds[+sheer]; this.front.castShadow = !sheer; show(this.front.material, sheet * 2 + 1, sheer); show(this.back.material, sheet * 2 + 2, sheer); }
+  put(sheet, from) { for (const q of leaves) if (q !== this && q.live && q.sheet === sheet) q.live = q.group.visible = false; this.dress(sheet); this.group.visible = this.live = true; this.age = 0; this.calmFor = 0; this.pin = null; this.goal = this.drop = 0; const o = side[from]; for (let j = 0; j < CR; j++) for (let i = 0; i <= CN; i++) { const [x, y] = onSide(o, i * CL, .003), k = (j * (CN + 1) + i) * 2; this.p[k] = this.o[k] = x * o.sg; this.p[k + 1] = this.o[k + 1] = y; } }
   step(dt, grav) {
     const p = this.p, o = this.o, row = CN + 1, g0 = gutter(), gx = grav.x, gy = grav.y;
     for (let j = 0; j < CR; j++) for (let i = 1; i <= CN; i++) { const k = (j * row + i) * 2, a = k - 2; let vx = (p[k] - o[k]) / dt, vy = (p[k + 1] - o[k + 1]) / dt; let tx = p[k] - p[a], ty = p[k + 1] - p[a + 1]; const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; let vt = vx * tx + vy * ty, vn = -vx * ty + vy * tx; const u = i / CN; vn *= Math.exp(-dt * (7.5 + 5 * u)); vt *= Math.exp(-dt * 1.6); vx = vt * tx - vn * ty; vy = vt * ty + vn * tx; vx += (gx + this.goal * 26 * u) * dt; vy += gy * dt; const sp = Math.hypot(vx, vy), m = sp > 26 ? 26 / sp : 1; o[k] = p[k]; o[k + 1] = p[k + 1]; p[k] += vx * m * dt; p[k + 1] += vy * m * dt; }
@@ -263,7 +274,7 @@ function hands(dt, T_) {
     if (!(a && a.kind === 'knife')) nudge(h, falling(k) || (away && (o.act.kind === 'turn' ? o.act.t > .55 && o.act.t < LET + .1 : body.cov > 0 && body.cov < 1 || o.act.t < TAKE)) || body.covFree || (h.act && h.act.kind === 'home'), 5.2);
     if (h === left) { const to = turned >= 0 && !(a && a.kind === 'home') || (body.cov > .07 && !body.covFree && right.act && right.act.kind === 'open') || body.covFree > 0 ? 1 : 0; h.at = clamp(h.at + clamp(to - h.at, -dt / .44, dt / .44)); }
     if (a) { const was = a.t; a.t += dt * a.speed * (a.kind === 'turn' ? 1 + Math.min(.7, state.wait.length * .28) : 1);
-      if (a.kind === 'turn') { me.want = a.t > .10 && a.t < 1.45 ? .86 : 1; if (!a.leaf && a.t >= TAKE) { const l = a.leaf = leaves.find((q) => !q.live) || leaves[0], d = a.dir; l.put(d > 0 ? turned : turned - 1, d > 0 ? 'R' : 'L'); (d > 0 ? stackR : stackL).top.material.map = d > 0 ? page((l.sheet + 1) * 2 + 1) : l.sheet ? page(l.sheet * 2) : bare; }
+      if (a.kind === 'turn') { me.want = a.t > .10 && a.t < 1.45 ? .86 : 1; if (!a.leaf && a.t >= TAKE) { const l = a.leaf = leaves.find((q) => !q.live) || leaves[0], d = a.dir; l.put(d > 0 ? turned : turned - 1, d > 0 ? 'R' : 'L'); tops(); }
         if (a.t >= LET && !a.counted) { a.counted = true; a.leaf.pin = null; a.leaf.goal = -a.dir; turned += a.dir; state.flips++; } if (a.t >= HOME) { h.act = null; h.lift = 0; me.want = 1; pose = holding(h); } else pose = turning(h, a.t); }
       else if (a.kind === 'open') { me.want = a.t > .12 && a.t < 1.5 ? .8 : 1; if (a.t >= TAKE && !a.counted) { const m = MOVES.cov, c = sample(m, a.t, buf[0])[0] * (PI - .23) / (PI - body.L.a - body.R.a); a.v = (c - (body.cov || 0)) / dt; body.cov = c; if (a.t >= .86) { a.counted = true; body.covFree = 1; body.covV = clamp(a.v, 1.2, 3); turned = 0; state.flips++; } } if (a.t >= MOVES.cover.long) { h.act = null; h.lift = 0; me.want = 1; pose = holding(h); } else pose = into(unpack(sample(MOVES.cover, a.t, buf[0])), planeOf(h)); }
       else if (a.kind === 'shut') { h.riding = true; me.want = 1; const u = clamp(a.t / .58), c = 1 - .40 * (u * u * (3 - 2 * u) * .3 + u * u * .7); body.cov = c; if (u >= 1) { body.covFree = -1; body.covV = 1.5; turned = -1; state.flips++; h.blendFrom(h.still(), .60, v3(.25, -.15, .20)); h.act = { kind: 'home', t: 0, speed: 1 }; h.riding = false; h.at = 0; } if (h.act === a) pose = holding(h); }
@@ -271,9 +282,11 @@ function hands(dt, T_) {
       else if (a.kind === 'knife') { [pose, elbow] = playing(h, a, dt, T_); } }
     if (!pose) { pose = holding(h); }
     h.update(dt, T_, pose, elbow || (h.riding = false, ELBOW.clone().applyMatrix4(planeOf(h)))); if (h.act && h.act.kind === 'turn' && h.act.leaf && !h.act.counted) pinTo(h.act.leaf, h, ease((h.act.t - .37) / .08) + ease((h.act.t - .82) / .06)); } }
+function tops() {                                                     // what lies on top of each stack: the first sheet that is not in the air
+  const up = (n) => leaves.some((l) => l.live && l.sheet === n); let r = Math.max(0, turned), l = turned - 1; while (up(r)) r++; while (l >= 0 && up(l)) l--; show(stackR.top.material, r * 2 + 1); show(stackL.top.material, l >= 0 ? l * 2 + 2 : 0); }
 function papers(dt) {
-  for (const l of leaves) if (l.live) { if (l.drop && (l.wait -= dt) <= 0) { l.goal = l.drop; l.drop = 0; } l.run(dt); if (!l.pin && (l.goal || l.idle)) { const k = l.goal ? (l.goal < 0 ? 'L' : 'R') : l.idle, off = l.settled(k); l.calmFor = off < .035 ? l.calmFor + dt : 0; if (l.calmFor > .10 || l.age > 4) { l.live = l.group.visible = false; if (k === 'L') stackL.top.material.map = page(l.sheet * 2 + 2); else stackR.top.material.map = page(l.sheet * 2 + 1); l.goal = 0; l.idle = null; } } } }
-function loosen(k) { if (body.open < .9) return; const n = k === 'R' ? turned : turned - 1; if (n < 0 || n >= SHEETS) return; const l = leaves.find((q) => !q.live); if (!l) return; l.put(n, k); l.idle = k; }      // when a half drops, its top sheet lags behind in the air
+  for (const l of leaves) if (l.live) { if (l.drop && (l.wait -= dt) <= 0) { l.goal = l.drop; l.drop = 0; } l.run(dt); if (!l.pin && (l.goal || l.idle)) { const k = l.goal ? (l.goal < 0 ? 'L' : 'R') : l.idle, off = l.settled(k); l.calmFor = off < .035 ? l.calmFor + dt : 0; if (l.calmFor > .10 || l.age > 4) { l.live = l.group.visible = false; tops(); l.goal = 0; l.idle = null; } } } }
+function loosen(k) { if (body.open < .9) return; const n = k === 'R' ? turned : turned - 1; if (n < 0 || n >= SHEETS) return; const l = leaves.find((q) => !q.live); if (!l) return; l.put(n, k); l.idle = k; tops(); }      // when a half drops, its top sheet lags behind in the air
 
 /* ---------- The knife ----------
    The right hand lets go of the book, comes back up with the knife, plays, shows it, puts it away, and catches the book again */
@@ -295,8 +308,8 @@ function playing(h, a, dt, T_) {
 
 
 /* ---------- Drawing ---------- */
-const view = { stage: 4.5, narrow: false, tilt: .98, y: -.10, d: 5 }, eye = { x: 0, y: 0, tx: 0, ty: 0 };
-function size() { const w = innerWidth, h = innerHeight, a = w / h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (w * h)))); renderer.setSize(w, h, false); camera.aspect = a; view.narrow = a < 1; const f = Math.tan(camera.fov / 2 * PI / 180); view.d = Math.max((view.narrow ? 3.95 : 4.9) / 2 / f / a, 3.05 / 2 / f); view.y = view.narrow ? -.75 : .20; view.stage = view.narrow ? Math.min(view.d * .66, 8) : Math.max(4.5, view.d - .19); camera.updateProjectionMatrix(); }
+const view = { stage: 4.5, narrow: false, tilt: 1.30, y: -.10, d: 5 }, eye = { x: 0, y: 0, tx: 0, ty: 0 };
+function size() { const w = innerWidth, h = innerHeight, a = w / h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (w * h)))); renderer.setSize(w, h, false); camera.aspect = a; view.narrow = a < 1; const f = Math.tan(camera.fov / 2 * PI / 180); view.d = Math.max((view.narrow ? 3.95 : 4.9) / 2 / f / a, 3.20 / 2 / f); view.y = view.narrow ? -.75 : .06; view.stage = view.narrow ? Math.min(view.d * .66, 8) : Math.max(4.5, view.d - .19); camera.updateProjectionMatrix(); }
 function drawBook() {
   if (body.covFree) { body.covV += dtNow * 9; body.cov += body.covFree * body.covV * dtNow; if (body.cov >= 1 || body.cov <= 0) { body.cov = clamp(body.cov); body.covFree = 0; const b = body.cov ? body.L : body.R; b.v -= 1.6; } }
   body.open = body.cov ?? 0; body.f = mix(body.f, share(), 1 - Math.exp(-dtNow * 7));
@@ -307,7 +320,7 @@ let dtNow = 0;
 function frame(dt, T_) {
   dtNow = dt; state.idle += dt; if (!state.trick && !right.act && !left.act && !state.wait.length && turned >= 0 && !leaves.some((l) => l.live) && (state.flips >= state.next || state.idle > state.idleTrick)) trick();
   const k = 1 - Math.exp(-dt * 3); eye.x = mix(eye.x, calm ? 0 : eye.tx, k); eye.y = mix(eye.y, calm ? 0 : eye.ty, k); camera.position.set(eye.x * .10, -eye.y * .06, 0); camera.lookAt(eye.x * .03, -.04, -view.d);
-  moveBody(dt, T_); grav.set(0, -G * .8, 0).transformDirection(body.inv).multiplyScalar(G * .8); hands(dt, T_); knife.time.value += dt; twinkle.value += dt; papers(dt); drawBook(); renderer.render(scene, camera); }
+  moveBody(dt, T_); { const d = view.tilt - .98; grav.set(0, -Math.cos(d), -Math.sin(d)); } grav.transformDirection(body.inv).multiplyScalar(G * .8); hands(dt, T_); knife.time.value += dt; twinkle.value += dt; papers(dt); tend(dt); drawBook(); renderer.render(scene, camera); }
 
 /* ---------- What the visitor does ---------- */
 let rolled = 0, lastRoll = -9e9; const roll = (px) => { const n = performance.now(); if (n - lastRoll > 240) rolled = Math.sign(px) * 100; lastRoll = n; rolled += px; if (Math.abs(rolled) >= 105) { const d = Math.sign(rolled); flip(d); rolled = -d * 260; } };
@@ -318,15 +331,15 @@ addEventListener('keydown', (e) => { if (['ArrowRight', 'ArrowDown', 'PageDown',
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 (async () => {
-  const [front, rear] = await Promise.all([load('cover.webp', true, 3), load('back.webp', true), loadHands(), loadMoves()]);
+  const [front, rear] = await Promise.all([load('cover.webp', true, 4), load('back.webp', true), loadHands(), loadMoves(), PAGES[1]?.image && fetchArt(PAGES[1].image)]);
   const worn = (x, tape) => { x.save(); for (let i = 0; i < 900; i++) { const e = Math.random(), far = Math.pow(Math.random(), 3) * 26, u = Math.random(); let a, b; if (e < .4) { a = tape ? 1660 - far : far; b = u * 2014; } else { a = u * 1660; b = e < .7 ? far : 2014 - far; } x.fillStyle = `rgba(206,200,188,${.05 + Math.random() * .22})`; x.beginPath(); x.ellipse(a, b, 1 + Math.random() * 7, 1 + Math.random() * 3, Math.random() * 3, 0, 7); x.fill(); } x.globalAlpha = .05; for (let i = 0; i < 40; i++) { x.strokeStyle = '#fff'; x.lineWidth = .6 + Math.random(); x.beginPath(); const a = Math.random() * 1660, b = Math.random() * 2014; x.moveTo(a, b); x.lineTo(a + (Math.random() - .5) * 500, b + (Math.random() - .5) * 300); x.stroke(); } x.restore(); };
   const outside = (img, tape) => { const c = document.createElement('canvas'); c.width = 1660; c.height = 2014; const x = c.getContext('2d'), k = 146; x.drawImage(img, tape ? k : 0, 0, 1660 - k, 2014); x.fillStyle = '#141416'; x.fillRect(tape ? 0 : 1660 - k, 0, k, 2014); x.globalAlpha = .10; for (let y = 0; y < 2014; y += 3) { x.fillStyle = y % 6 ? '#fff' : '#000'; x.fillRect(tape ? 0 : 1660 - k, y, k, 1); } x.globalAlpha = .4; x.fillStyle = '#000'; x.fillRect(tape ? k : 1660 - k - 5, 0, 5, 2014); x.globalAlpha = 1; worn(x, tape); return new T.MeshPhysicalMaterial({ map: asTexture(c), roughness: .60, clearcoat: .18, clearcoatRoughness: .42, envMapIntensity: .85 }); };
-  const inside = new T.MeshStandardMaterial({ map: bare, roughness: .92, envMapIntensity: 1.25, emissive: 0xfffaf0, emissiveIntensity: .06 }); cover = board(outside(front.image, true), inside); back = board(inside, outside(rear.image, false)); bookGroup.add(cover, back);
+  const inside = new T.MeshStandardMaterial({ color: WHITE, map: bare, roughness: .92, envMapIntensity: 1.32, emissive: 0xfffaf0, emissiveIntensity: .06 }); cover = board(outside(front.image, true), inside); back = board(inside, outside(rear.image, false)); bookGroup.add(cover, back);
   { const g = new T.BufferGeometry(), n = 9, ix = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3)); for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2); g.setIndex(ix); spine = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x141416, roughness: .72, side: T.DoubleSide })); spine.castShadow = true; spine.frustumCulled = false; bookGroup.add(spine); }
-  stackR = new Stack('R'); stackL = new Stack('L'); stackR.top.material.map = page(1); stackL.top.material.map = bare; leaves = Array.from({ length: 4 }, () => new Leaf()); knife = makeKnife(scene); size(); addEventListener('resize', size); body.cov = 0; moveBody(.016, 0);
+  stackR = new Stack('R'); stackL = new Stack('L'); show(stackR.top.material, 1); show(stackL.top.material, 0); leaves = Array.from({ length: 4 }, () => new Leaf()); knife = makeKnife(scene); size(); addEventListener('resize', size); body.cov = 0; moveBody(.016, 0);
   right = new Hand(1); left = new Hand(-1); for (const h of [right, left]) h.update(1, 0, holding(h), ELBOW.clone().applyMatrix4(planeOf(h))); let clock = 0;
-  if (location.hash === '#knife') { body.cov = body.open = 1; turned = 12; body.f = .12; left.at = 1; stackR.top.material.map = page(25); stackL.top.material.map = page(24); setTimeout(() => trick(), 1400); }
-  window.notebook = { T, twinkle, book: bookGroup, knife, MOVES, readMove, DESIGNS, basis, HAND, v3, state, flip, trick, right, left, leaves, body, view, camera, renderer, scene, gapOf, planeOf, side, PLAYS, get turned() { return turned; }, set turned(n) { turned = n; body.f = share(); body.cov = body.open = n >= 0 ? 1 : 0; left.at = n >= 0 ? 1 : 0; stackR.top.material.map = page(n * 2 + 1); stackL.top.material.map = n > 0 ? page(n * 2) : bare; for (let i = 0; i < 60; i++) moveBody(.016, 0); }, step(dt) { clock += dt; frame(dt, clock); } };
-  leaves[0].put(0, 'R'); leaves[0].draw(); knife.group.visible = true; knife.wear(0); knife.set(new M4().makeTranslation(0, 0, -view.d + 1), 1, -1); dtNow = .001; drawBook(); renderer.render(scene, camera); renderer.getContext().finish(); leaves[0].live = leaves[0].group.visible = false; knife.group.visible = false; frame(.016, 0); document.body.classList.add('ready');      // draw everything once before anyone sees it
+  if (location.hash === '#knife') { body.cov = body.open = 1; turned = 12; body.f = .12; left.at = 1; show(stackR.top.material, 25); show(stackL.top.material, 24); setTimeout(() => trick(), 1400); }
+  window.notebook = { T, art, tend, show, stacks: [stackR, stackL], twinkle, book: bookGroup, knife, MOVES, readMove, DESIGNS, basis, HAND, v3, state, flip, trick, right, left, leaves, body, view, camera, renderer, scene, gapOf, planeOf, side, PLAYS, get turned() { return turned; }, set turned(n) { turned = n; body.f = share(); body.cov = body.open = n >= 0 ? 1 : 0; left.at = n >= 0 ? 1 : 0; for (const l of leaves) l.live = l.group.visible = false; tops(); for (let i = 0; i < 60; i++) moveBody(.016, 0); }, step(dt) { clock += dt; frame(dt, clock); } };
+  for (const a of art.values()) if (a.wait) hang(a); leaves[0].put(0, 'R'); leaves[0].draw(); leaves[1].put(0, 'R'); leaves[1].dress(0, true); leaves[1].draw(); knife.group.visible = true; knife.wear(0); knife.set(new M4().makeTranslation(0, 0, -view.d + 1), 1, -1); dtNow = .001; drawBook(); renderer.render(scene, camera); renderer.getContext().finish(); for (const l of leaves) l.live = l.group.visible = false; knife.group.visible = false; frame(.016, 0); document.body.classList.add('ready');      // draw everything once before anyone sees it
   let last = performance.now(); const loop = (now) => { const dt = Math.min(.034, Math.max(.001, (now - last) / 1000)); last = now; clock += dt; frame(dt, clock); requestAnimationFrame(loop); }; if (!window.STILL) requestAnimationFrame(loop);
 })();

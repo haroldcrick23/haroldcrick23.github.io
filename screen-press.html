@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>screen press</title>
+<meta name="description" content="A working factory screen printing press. Scroll to run it; every shirt comes off with a different blue print.">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: white; color: black; font: 16px/20px Arial, Helvetica, sans-serif; overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; opacity: 0; transition: opacity .6s; }
+  canvas.on { opacity: 1; } canvas.held { cursor: grabbing; } canvas.press { cursor: pointer; }
+  .back { position: fixed; z-index: 1; top: 23px; left: 20px; color: inherit; text-decoration: none; }
+  .back:hover, .back:focus-visible { text-decoration: underline; }
+  .sorry { display: none; margin: 63px 20px; } .plain .sorry { display: block; }
+</style>
+</head>
+<body>
+
+  <a class="back" href="index.html">Back</a>
+  <canvas id="press" role="img" aria-label="A large factory screen printing press. Its arms carry shirts from screen to screen, and each one is lifted off with a different blue print. Scroll to run it, click to print one, drag to look around."></canvas>
+  <p class="sorry">This page needs graphics that this browser has turned off.</p>
+
+  <!-- The designs and the numbers to play with are at the top of press/press.js -->
+  <script src="press/press.js?v=1"></script>
+
+</body>
+</html>

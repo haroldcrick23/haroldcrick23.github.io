@@ -1,9 +1,9 @@
 import * as T from './three.js?v=5';
-import { PAGES } from './pages.js?v=9';
+import { PAGES } from './pages.js?v=10';
 import { makeKnife } from './knife.js?v=3';
 
 /* ---------- Things you can change ---------- */
-const SHEETS      = 100;             // 100 sheets, 200 pages
+const SHEETS      = Math.ceil((Math.max(1, ...Object.keys(PAGES).map(Number)) + 1) / 2), END = SHEETS - 1;      // as many sheets as there are pages to show. page 0 is the inside of the cover. turning past the last one closes the book
 const TRICK_EVERY = [5, 9];          // the knife comes out after this many pages, at random
 const TRICK_IDLE  = [14, 28];        // or after this many seconds of nothing happening
 
@@ -45,7 +45,7 @@ const sheetOf = (draw) => { const c = document.createElement('canvas'); c.width 
 const bare = sheetOf(() => {}), drawn = new Map(), art = new Map(), dressed = new Set();      // bare: plain white paper
 const SMALL = Math.min(screen.width, screen.height) < 700, file = (u) => SMALL ? u.replace('/pages/', '/pages/small/') : u;
 function written(n, p) { if (!drawn.has(n)) drawn.set(n, sheetOf((x) => { if (p.ruled) rule(x); const cm = PW / 18.4; x.fillStyle = '#22242c'; x.font = `${.62 * cm}px "Bradley Hand", "Segoe Print", cursive`; (p.text || '').split('\n').forEach((l, i) => x.fillText(l, 3.4 * cm, (3.1 + .87 * i - .14) * cm)); })); return drawn.get(n); }
-function look(n, loose) { const p = n >= 1 && n <= SHEETS * 2 && PAGES[n]; if (!p) return bare; const u = loose && p.sheer || p.image; return u ? art.get(u)?.t || bare : written(n, p); }      // the picture for page n, or white paper until it is here
+function look(n, loose) { const p = n >= 0 && n <= SHEETS * 2 && PAGES[n]; if (!p) return bare; const u = loose && p.sheer || p.image; return u ? art.get(u)?.t || bare : written(n, p); }      // the picture for page n, or white paper until it is here
 function show(m, n, loose = false) { if (m.userData.film) { m.userData.n = n; return; } m.userData.n = n; m.userData.loose = loose; dressed.add(m); m.map = m.emissiveMap = look(n, loose); }
 async function fetchArt(u) {                                          // decoded away from the main thread, so a page turn never waits for it
   const a = { t: null }; art.set(u, a); try { const b = await (await fetch(file(u))).blob(), im = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }), t = new T.Texture(im); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; a.wait = t; } catch (e) { a.failed = true; } return a; }
@@ -54,7 +54,7 @@ let busy = false, nextLook = 0;
 function tend(dt) {                                                   // fetch the pages just ahead and just behind, nearest first; forget the ones far away
   const still = !state.trick && !right.act && !left.act && !leaves.some((l) => l.live), here = Math.max(0, turned) * 2 + .5; for (const a of art.values()) if (a.wait && (still || ++a.late > 90)) { hang(a); return; } else if (a.wait) a.late ??= 0;
   if (busy || (nextLook -= dt) > 0) return; nextLook = .08; let best = null, far = 15;
-  for (const k in PAGES) { const d = Math.abs(k - here) - (k > here ? 1 : 0); for (const u of [PAGES[k].image, PAGES[k].sheer]) if (u) { const a = art.get(u); if (!a && d < far) { far = d; best = u; } else if (a && a.t && d > 24) { a.t.image.close?.(); a.t.dispose(); art.delete(u); } } }
+  for (const k in PAGES) { const d = Math.abs(k - here) - (k > here ? 1 : 0); for (const u of [PAGES[k].image, PAGES[k].sheer]) if (u) { const a = art.get(u); if (!a && d < far) { far = d; best = u; } else if (a && a.t && d > 24 && +k > 1) { a.t.image.close?.(); a.t.dispose(); art.delete(u); } } }
   if (best) { busy = true; fetchArt(best).then(() => { busy = false; }); } }
 
 const FILM = new T.Color().setRGB(.99, 0, 0, T.SRGBColorSpace);
@@ -70,17 +70,17 @@ const halfAt = (s) => { const d = s - (W - R_CORNER); return d <= 0 ? H / 2 : H 
    Both halves have weight. A hand holds a half up; without one it drops, swings, and hangs from the spine */
 let turned = -1;                                                     // sheets lying on the left. -1: the cover is closed
 const half = () => ({ a: .10, v: 0, grip: 1, want: 1 });              // angle of the half, how fast it is moving, how firmly it is held
-const body = { f: 0, open: 0, R: half(), L: half(), roll: 0, rollV: 0, nod: 0, nodV: 0, sag: 0, sagV: 0, away: 0, m: new M4(), mir: new M4(), inv: new M4(), shake: 0 };
+const body = { f: 0, open: 0, R: half(), L: half(), roll: 0, rollV: 0, nod: 0, fold: 0, nodV: 0, sag: 0, sagV: 0, away: 0, m: new M4(), mir: new M4(), inv: new M4(), shake: 0 };
 const share = () => clamp(turned / SHEETS), REST = .115;
 const gutter = () => THICK * (1 - Math.min(.74, 2.6 * Math.min(body.f, 1 - body.f)) * body.open);
 const side = { R: { sg: 1 }, L: { sg: -1 } };
 function profile(s, h, gn, bul) { const e = Math.exp(-s / .11), u = s / .30; return h + (gn - h) * e + bul * u * Math.exp(1 - u); }
 function setSides() {
-  const g = gutter(); for (const k of ['R', 'L']) { const o = side[k], b = body[k]; o.a = b.a; o.h = THICK * (k === 'R' ? 1 - body.f : body.f); o.dx = Math.cos(b.a); o.dy = Math.sin(b.a); o.gd = g * o.dy; o.gn = g * o.dx; o.bul = .050 * body.open * Math.min(1, o.h / .03) * (.6 + .4 * o.h / THICK); feel(o); } }
+  let g = gutter(); if (body.fold) g = mix(THICK * (1 - body.f), g, ease(body.cov)); for (const k of ['R', 'L']) { const o = side[k], b = body[k], over = body.fold && k === 'L', c = over ? coverHinge() : null; o.a = over ? PI - coverAngle() : b.a; o.ox = over ? -c.x : 0; o.oy = over ? c.y : 0; o.h = THICK * (k === 'R' ? 1 - body.f : body.f); o.dx = Math.cos(o.a); o.dy = Math.sin(o.a); o.gd = -o.ox * o.dx + (g - o.oy) * o.dy; o.gn = o.ox * o.dy + (g - o.oy) * o.dx; o.bul = .050 * body.open * Math.min(1, o.h / .03) * (.6 + .4 * o.h / THICK); feel(o); } }
 const FEEL = 48, FAR = .72;                                           // the shape of the stack near the spine, looked up by where a point lies over it
 function feel(o) { const T_ = o.map ??= new Float32Array(FEEL + 1), lo = o.lo = Math.min(0, o.gd) - .002, st = (FAR - lo) / FEEL; T_.fill(-1); let d0 = o.gd, n0 = o.gn; for (let i = 1; i <= 90; i++) { const s = i / 90 * (FAR + .16), d1 = s + o.gd * Math.exp(-s / .11), n1 = profile(s, o.h, o.gn, o.bul), a = Math.max(0, Math.ceil((Math.min(d0, d1) - lo) / st)), b = Math.min(FEEL, Math.floor((Math.max(d0, d1) - lo) / st)); for (let k = a; k <= b; k++) { const t = (lo + k * st - d0) / (d1 - d0 || 1e-9); T_[k] = Math.max(T_[k], n0 + (n1 - n0) * t); } d0 = d1; n0 = n1; } for (let k = 0; k <= FEEL; k++) if (T_[k] < 0) T_[k] = k ? T_[k - 1] : o.gn; }
 function top(o, d) { if (d >= FAR) return profile(d, o.h, o.gn, o.bul); const f = (d - o.lo) / (FAR - o.lo) * FEEL, i = Math.floor(f); return i < 0 ? o.gn : o.map[i] + (o.map[Math.min(FEEL, i + 1)] - o.map[i]) * (f - i); }
-const onSide = (o, s, lift = 0) => { const e = Math.exp(-s / .11), n = profile(s, o.h, o.gn, o.bul) + lift, d = s + o.gd * e; return [o.dx * d - o.dy * n, o.dy * d + o.dx * n]; };       // a point on the open page, seen from its own side
+const onSide = (o, s, lift = 0) => { const e = Math.exp(-s / .11), n = profile(s, o.h, o.gn, o.bul) + lift, d = s + o.gd * e; return [(o.ox || 0) + o.dx * d - o.dy * n, (o.oy || 0) + o.dy * d + o.dx * n]; };       // a point on the open page, seen from its own side
 function swing(b, k, dt) {                                           // one half on its hinge
   const other = k === 'R' ? body.L : body.R, g = b.grip, free = -.70 - .12 * (k === 'R' ? 1 - body.f : body.f), w1 = 26, w0 = 8.6; let acc = g * (w1 * w1 * (REST - b.a) - 2 * .9 * w1 * b.v) + (1 - g) * (w0 * w0 * (free - b.a) - 2 * .13 * w0 * b.v); if (b.a < free - .35) acc += (free - .35 - b.a) * 900 - 14 * b.v; b.v += acc * dt; b.a += b.v * dt; }
 function moveBody(dt, T_) {
@@ -150,7 +150,7 @@ class Stack {
     const o = side[this.k], some = o.h > .0004, p = this.g.attributes.position.array; this.top.visible = this.k === 'R' ? some || turned >= 0 : some && turned > 0; this.sides.visible = some && this.top.visible;
     for (let i = 0; i <= NS; i++) { const [x, y] = onSide(o, SS[i], .0008); for (let j = 0; j <= NZ; j++) { const k = (i * (NZ + 1) + j) * 3; p[k] = o.sg * x; p[k + 1] = y; p[k + 2] = (j / NZ * 2 - 1) * halfAt(SS[i]); } }
     this.g.attributes.position.needsUpdate = true; this.g.computeVertexNormals(); this.top.geometry.attributes.normal.needsUpdate = true; if (!some) return;
-    const q = this.sg.attributes.position.array, lean = .035 * body.open; this.loop.forEach(([i, j], k) => { const a = (i * (NZ + 1) + j) * 3, s = SS[i] + lean * o.h / THICK * Math.pow(SS[i] / W, 3), bx = (o.dx * s) * o.sg, by = o.dy * s; q.set([p[a], p[a + 1], p[a + 2], bx, by, p[a + 2]], k * 6); this.suv[k * 4 + 1] = 1; this.suv[k * 4 + 3] = 1 - Math.max(.02, o.h / THICK); }); this.sg.attributes.position.needsUpdate = this.sg.attributes.uv.needsUpdate = true; this.sg.computeVertexNormals(); }
+    const q = this.sg.attributes.position.array, lean = .035 * body.open; this.loop.forEach(([i, j], k) => { const a = (i * (NZ + 1) + j) * 3, s = SS[i] + lean * o.h / THICK * Math.pow(SS[i] / W, 3), bx = (o.ox + o.dx * s) * o.sg, by = o.oy + o.dy * s; q.set([p[a], p[a + 1], p[a + 2], bx, by, p[a + 2]], k * 6); this.suv[k * 4 + 1] = 1; this.suv[k * 4 + 3] = 1 - Math.max(.02, o.h / THICK); }); this.sg.attributes.position.needsUpdate = this.sg.attributes.uv.needsUpdate = true; this.sg.computeVertexNormals(); }
 }
 /* The covers: stiff boards with rounded corners */
 function board(outside, inside) {
@@ -270,27 +270,27 @@ const into = (o, m) => { o.p.applyMatrix4(m); o.q.premultiply(new Q4().setFromRo
 function holding(h) { const g = gapOf(h), o = unpack(thick('hold', g, 0)); const t = thick('lift', g, ease(h.lift) * 12 / 60); o.f[0] = [t[0], t[1], t[2], t[3]]; return into(o, planeOf(h)); }
 function turning(h, t) { return into(unpack(thick('turn', Math.min(gapOf(h), THICK), t, 2)), planeOf(h)); }
 
-const canGo = (d) => { const N = turned + state.wait.reduce((a, b) => a + b, 0) + [right, left].reduce((a, h) => a + (h.act && h.act.dir && !h.act.counted ? h.act.dir : 0), 0) + d; return N >= -1 && N <= SHEETS; };
+const canGo = (d) => { const N = turned + state.wait.reduce((a, b) => a + b, 0) + [right, left].reduce((a, h) => a + (h.act && h.act.dir && !h.act.counted ? h.act.dir : 0), 0) + d; return !body.fold && N >= -1 && N <= SHEETS; };
 function flip(dir) { if (!canGo(dir) || state.wait.length > 3) return false; state.wait.push(dir); state.idle = 0; return true; }
 const coverAngle = () => mix(body.R.a, PI - body.L.a, body.cov ?? 0), coverHinge = () => { const k = 1 - ease(body.cov ?? 0); return { x: -Math.sin(body.R.a) * THICK * k, y: Math.cos(body.R.a) * THICK * k }; };
 const falling = (k) => leaves.some((l) => l.live && !l.pin && (l.goal || l.drop ? ((l.goal || l.drop) < 0 ? 'L' : 'R') === k : l.idle === k));
 function begin() {                                                    // the next page, if a hand is free to take it
-  const d = state.wait[0]; if (!d || state.trick) return; const h = d > 0 ? right : left, o = other(h), a = h.act; if (o.act && !(o.act.kind === 'turn' && o.act.t > 1.42)) return; if (body.covFree || (body.cov > 0 && body.cov < 1)) return; if (leaves.some((l) => l.live && (l.goal || l.drop) && (l.goal || l.drop) !== d) || h.fade && h.fade.dur > .2) return;
-  const isCover = d > 0 ? turned < 0 : turned === 0; if (a) { if (a.kind !== 'turn' || a.t < PASS || a.t > 1.34 || isCover) { if (!a || a.kind !== 'turn' || a.t < HOME - .02) return; } } if (isCover && leaves.some((l) => l.live)) return; state.wait.shift();
+  const d = state.wait[0]; if (!d || state.trick) return; const last = d > 0 && turned === END, h = d > 0 && !last ? right : left, o = other(h), a = h.act; if (o.act && !(o.act.kind === 'turn' && o.act.t > 1.42)) return; if (body.covFree || (body.cov > 0 && body.cov < 1)) return; if (leaves.some((l) => l.live && (l.goal || l.drop) && (l.goal || l.drop) !== d) || h.fade && h.fade.dur > .2) return;
+  const isCover = last || (d > 0 ? turned < 0 : turned === 0); if (a) { if (a.kind !== 'turn' || a.t < PASS || a.t > 1.34 || isCover) { if (!a || a.kind !== 'turn' || a.t < HOME - .02) return; } } if (isCover && leaves.some((l) => l.live)) return; state.wait.shift();
   if (a && a.t < 1.4) { const old = { ...a }; h.blendFrom((dt) => { old.t += dt * old.speed; return turning(h, old.t); }, .16); }        // already reaching for the next one: no need to hold the book in between
-  h.act = isCover ? { kind: d > 0 ? 'open' : 'shut', dir: d, t: 0, speed: 1 } : { kind: 'turn', dir: d, t: a && a.t < 1.4 ? .21 : 0, speed: 1.06 }; }
+  if (last) { body.fold = 1; state.wait.length = 0; } h.act = isCover ? { kind: last ? 'end' : d > 0 ? 'open' : 'shut', dir: d, t: 0, speed: 1 } : { kind: 'turn', dir: d, t: a && a.t < 1.4 ? .21 : 0, speed: 1.06 }; }
 function pinTo(l, h, k) { const w = h.root.localToWorld(h.padNow(0).lerp(h.padNow(1), .5 * k)); w.applyMatrix4(body.inv); l.pin = { x: w.x, y: w.y, z: clamp(w.z, -1.1, 1.1), s: GRIP }; }
 function hands(dt, T_) {
   begin(); const nudge = (h, want, rate) => { h.lift = clamp(h.lift + clamp((want ? 1 : 0) - h.lift, -dt * rate, dt * rate)); };
   for (const h of [right, left]) {
     const a = h.act, k = h.side > 0 ? 'R' : 'L', me = halfOf(h), o = other(h), away = o.act && o.act.dir; let pose = null, elbow = null; h.riding = false;
-    if (!(a && a.kind === 'knife')) nudge(h, falling(k) || (away && (o.act.kind === 'turn' ? o.act.t > .55 && o.act.t < LET + .1 : body.cov > 0 && body.cov < 1 || o.act.t < TAKE)) || body.covFree || (h.act && h.act.kind === 'home'), 5.2);
+    if (!(a && a.kind === 'knife')) nudge(h, falling(k) || (away && (o.act.kind === 'turn' ? o.act.t > .55 && o.act.t < LET + .1 : body.cov > 0 && body.cov < 1 || o.act.t < TAKE)) || body.covFree || (h.act && h.act.kind === 'home') || (a && a.kind === 'end' && a.t > .34), 5.2);
     if (h === left) { const to = turned >= 0 && !(a && a.kind === 'home') || (body.cov > .07 && !body.covFree && right.act && right.act.kind === 'open') || body.covFree > 0 ? 1 : 0; h.at = clamp(h.at + clamp(to - h.at, -dt / .44, dt / .44)); }
     if (a) { const was = a.t; a.t += dt * a.speed * (a.kind === 'turn' ? 1 + Math.min(.7, state.wait.length * .28) : 1);
       if (a.kind === 'turn') { me.want = a.t > .10 && a.t < 1.45 ? .86 : 1; if (!a.leaf && a.t >= TAKE) { const l = a.leaf = leaves.find((q) => !q.live) || leaves[0], d = a.dir; l.put(d > 0 ? turned : turned - 1, d > 0 ? 'R' : 'L'); tops(); }
         if (a.t >= LET && !a.counted) { a.counted = true; a.leaf.pin = null; a.leaf.goal = -a.dir; turned += a.dir; state.flips++; } if (a.t >= HOME) { h.act = null; h.lift = 0; me.want = 1; pose = holding(h); } else pose = turning(h, a.t); }
       else if (a.kind === 'open') { me.want = a.t > .12 && a.t < 1.5 ? .8 : 1; if (a.t >= TAKE && !a.counted) { const m = MOVES.cov, c = sample(m, a.t, buf[0])[0] * (PI - .23) / (PI - body.L.a - body.R.a); a.v = (c - (body.cov || 0)) / dt; body.cov = c; if (a.t >= .86) { a.counted = true; body.covFree = 1; body.covV = clamp(a.v, 1.2, 3); turned = 0; state.flips++; } } if (a.t >= MOVES.cover.long) { h.act = null; h.lift = 0; me.want = 1; pose = holding(h); } else pose = into(unpack(sample(MOVES.cover, a.t, buf[0])), planeOf(h)); }
-      else if (a.kind === 'shut') { h.riding = true; me.want = 1; const u = clamp(a.t / .58), c = 1 - .40 * (u * u * (3 - 2 * u) * .3 + u * u * .7); body.cov = c; if (u >= 1) { body.covFree = -1; body.covV = 1.5; turned = -1; state.flips++; h.blendFrom(h.still(), .60, v3(.25, -.15, .20)); h.act = { kind: 'home', t: 0, speed: 1 }; h.riding = false; h.at = 0; } if (h.act === a) pose = holding(h); }
+      else if (a.kind === 'shut' || a.kind === 'end') { h.riding = true; me.want = 1; const u = clamp(a.t / (body.fold ? .66 : .58)), c = 1 - .40 * (u * u * (3 - 2 * u) * .3 + u * u * .7); body.cov = c; if (u >= 1) { body.covFree = -1; body.covV = body.fold ? 1.7 : 1.5; if (!body.fold) turned = -1; state.flips++; h.blendFrom(h.still(), .60, v3(.25, -.15, .20)); h.act = { kind: 'home', t: 0, speed: 1 }; h.riding = false; h.at = 0; } if (h.act === a) pose = holding(h); }
       else if (a.kind === 'home') { if (a.t > .92 && !body.covFree) h.act = null; pose = holding(h); pose.p.addScaledVector(v3(1.15, -.12, .10).applyQuaternion(spun(mat(h))), 1 - ease5((a.t - .34) / .56)); }
       else if (a.kind === 'knife') { [pose, elbow] = playing(h, a, dt, T_); } }
     if (!pose) { pose = holding(h); }
@@ -299,7 +299,7 @@ function tops() {                                                     // what li
   const up = (n) => leaves.some((l) => l.live && l.sheet === n); let r = Math.max(0, turned), l = turned - 1; while (up(r)) r++; while (l >= 0 && up(l)) l--; show(stackR.top.material, r * 2 + 1); show(stackL.top.material, l >= 0 ? l * 2 + 2 : 0); }
 function papers(dt) {
   for (const l of leaves) if (l.live) { if (l.drop && (l.wait -= dt) <= 0) { l.goal = l.drop; l.drop = 0; } l.run(dt); if (!l.pin && (l.goal || l.idle)) { const k = l.goal ? (l.goal < 0 ? 'L' : 'R') : l.idle, off = l.settled(k); l.calmFor = off < .035 ? l.calmFor + dt : 0; if (l.calmFor > .06 || l.age > 4) l.land = Math.min(1, l.land + dt / .20); if (l.land >= 1) { l.live = l.group.visible = false; tops(); l.goal = 0; l.idle = null; } } } }
-function loosen(k) { if (body.open < .9) return; const n = k === 'R' ? turned : turned - 1; if (n < 0 || n >= SHEETS) return; const l = leaves.find((q) => !q.live); if (!l) return; l.put(n, k); l.idle = k; tops(); }      // when a half drops, its top sheet lags behind in the air
+function loosen(k) { if (body.open < .9) return; const n = k === 'R' ? turned : turned - 1; if (n < 0 || n >= (k === 'R' ? END : SHEETS)) return; const l = leaves.find((q) => !q.live); if (!l) return; l.put(n, k); l.idle = k; tops(); }      // when a half drops, its top sheet lags behind in the air
 
 /* ---------- The knife ----------
    The right hand lets go of the book, comes back up with the knife, plays, shows it, puts it away, and catches the book again */
@@ -324,8 +324,8 @@ function playing(h, a, dt, T_) {
 const view = { stage: 4.5, narrow: false, tilt: 1.30, y: -.10, d: 5 }, eye = { x: 0, y: 0, tx: 0, ty: 0 };
 function size() { const w = innerWidth, h = innerHeight, a = w / h; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (w * h)))); renderer.setSize(w, h, false); camera.aspect = a; view.narrow = a < 1; const f = Math.tan(camera.fov / 2 * PI / 180); view.d = Math.max((view.narrow ? 3.95 : 4.9) / 2 / f / a, 3.20 / 2 / f); view.y = view.narrow ? -.75 : .06; view.stage = view.narrow ? Math.min(view.d * .66, 8) : Math.max(4.5, view.d - .19); camera.updateProjectionMatrix(); }
 function drawBook() {
-  if (body.covFree) { body.covV += dtNow * 9; body.cov += body.covFree * body.covV * dtNow; if (body.cov >= 1 || body.cov <= 0) { body.cov = clamp(body.cov); body.covFree = 0; const b = body.cov ? body.L : body.R; b.v -= 1.6; } }
-  body.open = body.cov ?? 0; body.f = mix(body.f, share(), 1 - Math.exp(-dtNow * 7));
+  if (body.covFree) { body.covV += dtNow * 9; body.cov += body.covFree * body.covV * dtNow; if (body.cov >= 1 || body.cov <= 0) { body.cov = clamp(body.cov); body.covFree = 0; if (body.fold && !body.cov) { body.fold = 0; turned = -1; body.f = 0; tops(); setSides(); } const b = body.cov ? body.L : body.R; b.v -= 1.6; } }
+  body.open = body.cov ?? 0; body.f = mix(body.f, share(), 1 - Math.exp(-dtNow * 7)); if (body.fold) setSides();
   const a = coverAngle(), at = coverHinge(); cover.position.set(at.x, at.y, 0); cover.rotation.z = a; back.position.set(Math.sin(body.R.a) * BOARD, -Math.cos(body.R.a) * BOARD, 0); back.rotation.z = body.R.a;
   const p = spine.geometry.attributes.position.array, n = p.length / 6, A = v3(back.position.x, back.position.y), B = v3(at.x - Math.sin(a) * BOARD, at.y + Math.cos(a) * BOARD), out = v3(-(B.y - A.y), B.x - A.x).normalize(); if (body.cov > .5 && out.y > 0) out.negate(); const len = A.distanceTo(B), bow = Math.sqrt(Math.max(0, .15 * .15 - len * len)) * .42 + .012; for (let i = 0; i < n; i++) { const u = i / (n - 1), q = A.clone().lerp(B, u).addScaledVector(out, bow * Math.sin(PI * u)); p.set([q.x, q.y, -H / 2, q.x, q.y, H / 2], i * 6); } spine.geometry.attributes.position.needsUpdate = true; spine.geometry.computeVertexNormals();
   stackR.draw(); stackL.draw(); for (const l of leaves) if (l.live) l.draw(); }
@@ -344,15 +344,15 @@ addEventListener('keydown', (e) => { if (['ArrowRight', 'ArrowDown', 'PageDown',
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 (async () => {
-  const [front, rear] = await Promise.all([load('cover.webp', true, 4), load('back.webp', true), loadHands(), loadMoves(), PAGES[1]?.image && fetchArt(PAGES[1].image)]);
+  const [front, rear] = await Promise.all([load('cover.webp', true, 4), load('back.webp', true), loadHands(), loadMoves(), ...[0, 1].map((n) => PAGES[n]?.image && fetchArt(PAGES[n].image))]);
   const worn = (x, tape) => { x.save(); for (let i = 0; i < 900; i++) { const e = Math.random(), far = Math.pow(Math.random(), 3) * 26, u = Math.random(); let a, b; if (e < .4) { a = tape ? 1660 - far : far; b = u * 2014; } else { a = u * 1660; b = e < .7 ? far : 2014 - far; } x.fillStyle = `rgba(206,200,188,${.05 + Math.random() * .22})`; x.beginPath(); x.ellipse(a, b, 1 + Math.random() * 7, 1 + Math.random() * 3, Math.random() * 3, 0, 7); x.fill(); } x.globalAlpha = .05; for (let i = 0; i < 40; i++) { x.strokeStyle = '#fff'; x.lineWidth = .6 + Math.random(); x.beginPath(); const a = Math.random() * 1660, b = Math.random() * 2014; x.moveTo(a, b); x.lineTo(a + (Math.random() - .5) * 500, b + (Math.random() - .5) * 300); x.stroke(); } x.restore(); };
   const outside = (img, tape) => { const c = document.createElement('canvas'); c.width = 1660; c.height = 2014; const x = c.getContext('2d'), k = 146; x.drawImage(img, tape ? k : 0, 0, 1660 - k, 2014); x.fillStyle = '#141416'; x.fillRect(tape ? 0 : 1660 - k, 0, k, 2014); x.globalAlpha = .10; for (let y = 0; y < 2014; y += 3) { x.fillStyle = y % 6 ? '#fff' : '#000'; x.fillRect(tape ? 0 : 1660 - k, y, k, 1); } x.globalAlpha = .4; x.fillStyle = '#000'; x.fillRect(tape ? k : 1660 - k - 5, 0, 5, 2014); x.globalAlpha = 1; worn(x, tape); return new T.MeshPhysicalMaterial({ map: asTexture(c), roughness: .60, clearcoat: .18, clearcoatRoughness: .42, envMapIntensity: .85 }); };
-  const inside = new T.MeshStandardMaterial({ color: WHITE, map: bare, roughness: .92, envMapIntensity: 1.32, emissive: 0xfffaf0, emissiveIntensity: .06 }); cover = board(outside(front.image, true), inside); back = board(inside, outside(rear.image, false)); bookGroup.add(cover, back);
+  const inside = new T.MeshStandardMaterial({ color: WHITE, map: bare, roughness: .92, envMapIntensity: 1.32, emissive: 0xfffaf0, emissiveIntensity: .06 }); const lining = inside.clone(); lining.emissiveMap = bare; show(lining, 0); cover = board(outside(front.image, true), lining); back = board(inside, outside(rear.image, false)); bookGroup.add(cover, back);
   { const g = new T.BufferGeometry(), n = 9, ix = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3)); for (let i = 0; i < n - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2); g.setIndex(ix); spine = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x141416, roughness: .72, side: T.DoubleSide })); spine.castShadow = true; spine.frustumCulled = false; bookGroup.add(spine); }
   stackR = new Stack('R'); stackL = new Stack('L'); show(stackR.top.material, 1); show(stackL.top.material, 0); leaves = Array.from({ length: 4 }, () => new Leaf()); knife = makeKnife(scene, studio); size(); addEventListener('resize', size); body.cov = 0; moveBody(.016, 0);
   right = new Hand(1); left = new Hand(-1); for (const h of [right, left]) h.update(1, 0, holding(h), ELBOW.clone().applyMatrix4(planeOf(h))); let clock = 0;
   if (location.hash === '#knife') { body.cov = body.open = 1; turned = 12; body.f = .12; left.at = 1; show(stackR.top.material, 25); show(stackL.top.material, 24); setTimeout(() => trick(), 1400); }
-  window.notebook = { T, art, tend, show, stacks: [stackR, stackL], twinkle, book: bookGroup, knife, MOVES, readMove, basis, HAND, v3, state, flip, trick, right, left, leaves, body, view, camera, renderer, scene, gapOf, planeOf, side, PLAYS, get turned() { return turned; }, set turned(n) { turned = n; body.f = share(); body.cov = body.open = n >= 0 ? 1 : 0; left.at = n >= 0 ? 1 : 0; for (const l of leaves) l.live = l.group.visible = false; tops(); for (let i = 0; i < 60; i++) moveBody(.016, 0); }, step(dt) { clock += dt; frame(dt, clock); } };
+  window.notebook = { T, art, tend, show, stacks: [stackR, stackL], twinkle, book: bookGroup, knife, MOVES, readMove, basis, HAND, v3, state, flip, trick, right, left, leaves, body, view, camera, renderer, scene, gapOf, planeOf, side, PLAYS, get turned() { return turned; }, set turned(n) { turned = n; body.fold = 0; body.f = share(); body.cov = body.open = n >= 0 ? 1 : 0; left.at = n >= 0 ? 1 : 0; for (const l of leaves) l.live = l.group.visible = false; tops(); for (let i = 0; i < 60; i++) moveBody(.016, 0); }, step(dt) { clock += dt; frame(dt, clock); } };
   for (const a of art.values()) if (a.wait) hang(a); leaves[0].put(0, 'R'); leaves[0].draw(); leaves[1].put(0, 'R'); leaves[1].dress(0, 1); leaves[1].draw(); for (const k of [2, 3]) { leaves[k].put(0, 'R'); leaves[k].dress(0, k); leaves[k].draw(); } for (const l of leaves) l.group.visible = true; knife.group.visible = true; knife.set(new M4().makeTranslation(0, 0, -view.d + 1), 1, -1); dtNow = .001; drawBook(); renderer.render(scene, camera); renderer.getContext().finish(); for (const l of leaves) l.live = l.group.visible = false; knife.group.visible = false; frame(.016, 0); document.body.classList.add('ready');      // draw everything once before anyone sees it
   let last = performance.now(); const loop = (now) => { const dt = Math.min(.034, Math.max(.001, (now - last) / 1000)); last = now; clock += dt; frame(dt, clock); requestAnimationFrame(loop); }; if (!window.STILL) requestAnimationFrame(loop);
 })();

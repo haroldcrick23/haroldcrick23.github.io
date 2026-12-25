@@ -11,9 +11,34 @@
      16: { text: 'Words on blue lines.', ruled: true },
 
    sheer: a see-through picture, for a sheet of tracing paper. That sheet shows it while it is turning;
-   `image` is how the page looks lying flat, with the next page showing through. */
-const p = (n) => `notebook/pages/v5-${String(n).padStart(2, '0')}.webp`;
+   `image` is how the page looks lying flat, with the next page showing through.
+   film: a sheet of see-through red plastic.   cut: a page with a hole in it (the hole is see-through in `sheer`). */
+const p = (n) => `notebook/pages/v6-${n}.webp`;
 export const PAGES = {
-  2: { image: p(2) }, 3: { image: p(3) },           // one percent
-  4: { image: p(4) }, 5: { image: p(5) },           // counting down
+  // one percent
+  2: { image: p('one-l') }, 3: { image: p('one-r') },
+  // 4.1 s
+  4: { image: p('01-l') }, 5: { image: p('01-r') },
+  // every evening this year
+  6: { image: p('04-l') }, 7: { image: p('04-r') },
+  // two people
+  8: { image: p('02-l') }, 9: { image: p('02-r') },
+  // counting down
+  10: { image: p('count-l') }, 11: { image: p('count-r') },
+  // warm
+  12: { image: p('05-l') }, 13: { image: p('05-r') },
+  // commas
+  14: { image: p('03-l') }, 15: { image: p('03-r') },
+  // everyone in red
+  16: { image: p('06a-l') }, 17: { image: p('06a-r'), film: true }, 18: { image: p('06b-l'), film: true }, 19: { image: p('06b-r') },
+  // brb
+  20: { image: p('07-l') }, 21: { image: p('07-r') },
+  // a day
+  22: { image: p('10-l') }, 23: { image: p('10-r') },
+  // 1 saved message
+  24: { image: p('09-l') }, 25: { image: p('09-r') },
+  // low tide
+  26: { image: p('11-l') }, 27: { image: p('11-r') },
+  // best before
+  28: { image: p('08-l') }, 29: { image: p('08-r') },
 };

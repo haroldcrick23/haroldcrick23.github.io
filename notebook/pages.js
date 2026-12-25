@@ -12,19 +12,8 @@
 
    sheer: a see-through picture, for a sheet of tracing paper. That sheet shows it while it is turning;
    `image` is how the page looks lying flat, with the next page showing through. */
-const p = (n) => `notebook/pages/v4-${String(n).padStart(2, '0')}.webp`;
+const p = (n) => `notebook/pages/v5-${String(n).padStart(2, '0')}.webp`;
 export const PAGES = {
-  1: { image: p(1) },                               // hi
-  2: { image: p(2) }, 3: { image: p(3) },           // the ash
-  4: { image: p(4) }, 5: { image: p(5) },           // snowman, candle
-  6: { image: p(6) }, 7: { image: p(7) },           // one percent
-  8: { image: p(8) }, 9: { image: p(9) },           // the bear on the wrapper, the bear in the wrapper
-  10: { image: p(10) }, 11: { image: p(11) },       // counting down
-  12: { image: p(12) }, 13: { image: p(13) },       // lamp
-  14: { image: p(14) }, 15: { image: p(15) },       // best day ever
-  16: { image: p(16) }, 17: { image: p(17) },       // nine
-  18: { image: p(18) }, 19: { image: p(19) },       // a to z
-  20: { image: p(20) }, 21: { image: p(21) },       // donut
-  22: { image: p(22) }, 23: { image: p(23) },       // caution
-  24: { image: p(24) }, 25: { image: p(25) },       // hi, later
+  2: { image: p(2) }, 3: { image: p(3) },           // one percent
+  4: { image: p(4) }, 5: { image: p(5) },           // counting down
 };

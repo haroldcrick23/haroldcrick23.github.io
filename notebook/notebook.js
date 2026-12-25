@@ -18,7 +18,7 @@ const canvas = document.getElementById('book');
 let renderer; try { renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch (e) { document.body.classList.add('plain'); throw e; }
 renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.NeutralToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.setClearColor(0xffffff, 0);
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(36, 1, .2, 30), loader = new T.TextureLoader();
-const load = (n, color) => loader.loadAsync('notebook/' + n + '?v=2').then((t) => { if (color) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; });
+const load = (n, color, v = 2) => loader.loadAsync('notebook/' + n + '?v=' + v).then((t) => { if (color) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; });
 
 /* ---------- Light: a tall window up and to the left, a white room all around ---------- */
 { const room = new T.Scene(), box = (x, y, z, w, h, c) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c, c, c), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
@@ -279,7 +279,7 @@ addEventListener('keydown', (e) => { if (['ArrowRight', 'ArrowDown', 'PageDown',
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
 (async () => {
-  const [front, rear] = await Promise.all([load('cover.webp', true), load('back.webp', true), loadHands(), loadMoves()]);
+  const [front, rear] = await Promise.all([load('cover.webp', true, 3), load('back.webp', true), loadHands(), loadMoves()]);
   const worn = (x, tape) => { x.save(); for (let i = 0; i < 900; i++) { const e = Math.random(), far = Math.pow(Math.random(), 3) * 26, u = Math.random(); let a, b; if (e < .4) { a = tape ? 1660 - far : far; b = u * 2014; } else { a = u * 1660; b = e < .7 ? far : 2014 - far; } x.fillStyle = `rgba(206,200,188,${.05 + Math.random() * .22})`; x.beginPath(); x.ellipse(a, b, 1 + Math.random() * 7, 1 + Math.random() * 3, Math.random() * 3, 0, 7); x.fill(); } x.globalAlpha = .05; for (let i = 0; i < 40; i++) { x.strokeStyle = '#fff'; x.lineWidth = .6 + Math.random(); x.beginPath(); const a = Math.random() * 1660, b = Math.random() * 2014; x.moveTo(a, b); x.lineTo(a + (Math.random() - .5) * 500, b + (Math.random() - .5) * 300); x.stroke(); } x.restore(); };
   const outside = (img, tape) => { const c = document.createElement('canvas'); c.width = 1660; c.height = 2014; const x = c.getContext('2d'), k = 146; x.drawImage(img, tape ? k : 0, 0, 1660 - k, 2014); x.fillStyle = '#141416'; x.fillRect(tape ? 0 : 1660 - k, 0, k, 2014); x.globalAlpha = .10; for (let y = 0; y < 2014; y += 3) { x.fillStyle = y % 6 ? '#fff' : '#000'; x.fillRect(tape ? 0 : 1660 - k, y, k, 1); } x.globalAlpha = .4; x.fillStyle = '#000'; x.fillRect(tape ? k : 1660 - k - 5, 0, 5, 2014); x.globalAlpha = 1; worn(x, tape); return new T.MeshPhysicalMaterial({ map: asTexture(c), roughness: .60, clearcoat: .18, clearcoatRoughness: .42, envMapIntensity: .85 }); };
   const inside = new T.MeshStandardMaterial({ map: bare, roughness: .92, envMapIntensity: 1.25, emissive: 0xfffaf0, emissiveIntensity: .06 }); cover = board(outside(front.image, true), inside); back = board(inside, outside(rear.image, false)); bookGroup.add(cover, back);

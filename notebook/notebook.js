@@ -1,5 +1,5 @@
 import * as T from './three.js?v=5';
-import { PAGES } from './pages.js?v=10';
+import { PAGES } from './pages.js?v=11';
 import { makeKnife } from './knife.js?v=3';
 
 /* ---------- Things you can change ---------- */

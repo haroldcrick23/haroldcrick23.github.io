@@ -10,17 +10,22 @@
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   .back { position: fixed; z-index: 1; top: 23px; left: 20px; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
+  .mute { position: fixed; z-index: 1; top: 23px; right: 20px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .mute:hover, .mute:focus-visible { text-decoration: underline; outline: none; }
   .sorry { display: none; margin: 63px 20px; } .plain .sorry { display: block; }
 </style>
 </head>
 <body>
 
   <a class="back" href="index.html">Back</a>
+  <button class="mute" type="button">Mute</button>
   <canvas id="sky" role="img" aria-label="Thousands of starlings flying together over a wheat field with telephone poles, all made of keyboard characters. They follow the cursor, and some of them land on the wires."></canvas>
   <p class="sorry">This page needs graphics that this browser has turned off.</p>
 
   <!-- The numbers to play with are at the top of starlings/starlings.js -->
-  <script src="starlings/starlings.js?v=2"></script>
+  <script src="sound/sound.js?v=1"></script>
+  <script src="sound/starlings.js?v=1"></script>
+  <script src="starlings/starlings.js?v=3"></script>
 
 </body>
 </html>

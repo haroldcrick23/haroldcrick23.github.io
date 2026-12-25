@@ -8,6 +8,8 @@
   html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: #b7988a; color: black; font: 16px/20px Arial, Helvetica, sans-serif; }
   .back { position: fixed; top: 23px; left: 20px; z-index: 10; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
+  .mute { position: fixed; z-index: 10; top: 23px; right: 20px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .mute:hover, .mute:focus-visible { text-decoration: underline; outline: none; }
   /* The face fills the window, whatever its shape */
   #eyes { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; background: url(eye/still.webp?v=9) center / cover; }
 </style>
@@ -15,8 +17,11 @@
 <body>
 
 <a class="back" href="index.html">Back</a>
+<button class="mute" type="button">Mute</button>
 <canvas id="eyes" role="img" aria-label="A pair of blue-grey eyes behind olive green glasses. They follow the cursor and blink as you scroll, and every blink opens them on a new design. The glasses slip, the brows frown, and sometimes the eyes water."></canvas>
 
+<script src="sound/sound.js?v=1"></script>
+<script src="sound/eye.js?v=1"></script>
 <script src="eye/designs.js?v=9"></script>
 <script>
 /* ---------- Change these numbers ---------- */
@@ -495,7 +500,7 @@ class Designs {
     const mine = designs.draw(T, look);
     gl.useProgram(g); gl.viewport(0, 0, canvas.width, canvas.height); gl.uniform4f(at.view, view.x - narrow * .58, view.y + (calm ? 0 : .0065 * Math.sin(T * 1.35)), view.w, view.h); acts.send(gl, at); gl.uniform4f(at.design, mine ? 1 : 0, designs.E, mine?.words ? 1 : 0, mine?.split ? 1 : 0); gl.uniform1f(at.pupil, (reset.t < .2 ? .335 : moment('pupil', reset.t)) + (reset.t < 5.6 ? 0 : acts.wide));
     gl.uniform2fv(at.state, both); gl.uniform1f(at.time, now / 1000 % 64); gl.uniform2fv(at.look, look);
-    gl.drawArrays(gl.TRIANGLES, 0, 3); requestAnimationFrame(frame);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); window.sound?.tick(dt, T); requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 })();

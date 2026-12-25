@@ -318,7 +318,7 @@ function holding(h) { const g = gapOf(h), o = unpack(thick('hold', g, 0)); const
 function turning(h, t) { return into(unpack(thick('turn', Math.min(gapOf(h), THICK), t, 2)), planeOf(h)); }
 
 const canGo = (d) => { const N = turned + state.wait.reduce((a, b) => a + b, 0) + [right, left].reduce((a, h) => a + (h.act && h.act.dir && !h.act.counted ? h.act.dir : 0), 0) + d; return !state.over && N >= -1 && N <= SHEETS; };
-function flip(dir) { if (dir > 0 && turned === SHEETS) return turnOver(); if (!canGo(dir) || state.wait.length > 3) return false; state.wait.push(dir); state.idle = 0; return true; }
+function flip(dir) { if (!right) return false; if (dir > 0 && turned === SHEETS) return turnOver(); if (!canGo(dir) || state.wait.length > 3) return false; state.wait.push(dir); state.idle = 0; return true; }
 const coverAngle = () => mix(body.R.a, PI - body.L.a, body.cov ?? 0), coverHinge = () => { const k = 1 - ease(body.cov ?? 0); return { x: -Math.sin(body.R.a) * THICK * k, y: Math.cos(body.R.a) * THICK * k }; };
 const backAngle = () => mix(body.R.a, PI - body.L.a, body.end), backHinge = () => { const k = ease(body.end); return { x: Math.sin(body.L.a) * THICK * k, y: Math.cos(body.L.a) * THICK * k }; };      // the back cover, with the last page on it, coming over onto the rest
 /* From the back, onward: the hands take the book down, turn it over out of sight, and bring it up with the front cover to you again */
@@ -354,7 +354,7 @@ function hands(dt, T_) {
 function tops(down) {                                                     // what lies on top of each stack: the first sheet that is not in the air
   const up = (n) => leaves.some((l) => l.live && l.sheet === n); const here = Math.min(turned, END); let r = Math.max(0, here), l = here - 1; while (up(r)) r++; while (l >= 0 && up(l)) l--; for (const [k, n] of [[stackR, r], [stackL, l]]) if (k.sheet !== n) { k.sheet = n; k.amp = down === undefined || down && down.sheet === n ? 1 : 0; } show(stackR.top.material, r * 2 + 1); show(stackL.top.material, l >= 0 ? l * 2 + 2 : 0); }
 function papers(dt) {
-  for (const l of leaves) if (l.live) { if (l.drop && (l.wait -= dt) <= 0) { l.goal = l.drop; l.drop = 0; } l.run(dt); if (!l.pin && (l.goal || l.idle)) { const k = l.goal ? (l.goal < 0 ? 'L' : 'R') : l.idle, off = l.settled(k); l.calmFor = off < .035 ? l.calmFor + dt : 0; if (l.calmFor > .06 || l.age > 4) l.land = Math.min(1, l.land + dt / .20); if (l.land >= 1) { l.live = l.group.visible = false; tops(l); l.goal = 0; l.idle = null; } } } }
+  for (const l of leaves) if (l.live) { if (l.drop && (l.wait -= dt) <= 0) { l.goal = l.drop; l.drop = 0; } l.run(dt); if (!l.pin && (l.goal || l.idle)) { const k = l.goal ? (l.goal < 0 ? 'L' : 'R') : l.idle, off = l.gap = l.settled(k); l.calmFor = off < .035 ? l.calmFor + dt : 0; if (l.calmFor > .06 || l.age > 4) l.land = Math.min(1, l.land + dt / .20); if (l.land >= 1) { l.live = l.group.visible = false; tops(l); l.goal = 0; l.idle = null; } } } }
 function loosen(k) { if (body.open < .9) return; const n = k === 'R' ? turned : turned - 1; if (n < 0 || n >= (k === 'R' ? END : SHEETS)) return; const l = leaves.find((q) => !q.live); if (!l) return; l.put(n, k); l.idle = k; tops(null); }      // when a half drops, its top sheet lags behind in the air
 
 /* ---------- The knife ----------
@@ -391,7 +391,7 @@ let dtNow = 0;
 function frame(dt, T_) {
   dtNow = dt; state.idle += dt; if (!state.trick && !right.act && !left.act && !state.wait.length && turned >= 0 && turned <= END && !leaves.some((l) => l.live) && (state.flips >= state.next || state.idle > state.idleTrick)) trick();
   const k = 1 - Math.exp(-dt * 3); eye.x = mix(eye.x, calm ? 0 : eye.tx, k); eye.y = mix(eye.y, calm ? 0 : eye.ty, k); camera.position.set(eye.x * .10, -eye.y * .06, 0); camera.lookAt(eye.x * .03, -.04, -view.d);
-  overStep(dt); moveBody(dt, T_); { const d = view.tilt - .98; grav.set(0, -Math.cos(d), -Math.sin(d)); } grav.transformDirection(body.inv).multiplyScalar(G * .8); hands(dt, T_); [right, left].forEach((h, k) => [2, 3].forEach((b, q) => { const w = h.root.localToWorld(h.fk[0][b].clone()); room.uTips.value[k * 2 + q].set(w.x, w.y, w.z, GIRTH[0][q + 1]); })); twinkle.value += dt; papers(dt); tend(dt); drawBook(); renderer.render(scene, camera); }
+  overStep(dt); moveBody(dt, T_); { const d = view.tilt - .98; grav.set(0, -Math.cos(d), -Math.sin(d)); } grav.transformDirection(body.inv).multiplyScalar(G * .8); hands(dt, T_); [right, left].forEach((h, k) => [2, 3].forEach((b, q) => { const w = h.root.localToWorld(h.fk[0][b].clone()); room.uTips.value[k * 2 + q].set(w.x, w.y, w.z, GIRTH[0][q + 1]); })); twinkle.value += dt; papers(dt); tend(dt); drawBook(); renderer.render(scene, camera); window.sound?.tick(dt); }
 
 /* ---------- What the visitor does ---------- */
 let rolled = 0, lastRoll = -9e9; const roll = (px) => { const n = performance.now(); if (n - lastRoll > 240) rolled = Math.sign(px) * 100; lastRoll = n; rolled += px; if (Math.abs(rolled) >= 105) { const d = Math.sign(rolled); flip(d); rolled = -d * 260; } };

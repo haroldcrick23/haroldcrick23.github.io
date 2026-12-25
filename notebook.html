@@ -12,17 +12,22 @@
   .ready canvas { opacity: 1; }
   .back { position: fixed; z-index: 1; top: 23px; left: 20px; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
+  .mute { position: fixed; z-index: 1; top: 23px; right: 20px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .mute:hover, .mute:focus-visible { text-decoration: underline; outline: none; }
   .sorry { display: none; margin: 63px 20px; } .plain .sorry { display: block; }
 </style>
 </head>
 <body>
 
   <a class="back" href="index.html">Back</a>
+  <button class="mute" type="button">Mute</button>
   <canvas id="book" role="img" aria-label="A composition notebook held up in two hands in fingerless gloves. Click the right side to turn the page, the left side to go back."></canvas>
   <p class="sorry">This page needs 3D graphics, which this browser has turned off.</p>
 
   <!-- What goes on each page is listed in notebook/pages.js -->
-  <script type="module" src="notebook/notebook.js?v=22"></script>
+  <script src="sound/sound.js?v=1"></script>
+  <script src="sound/notebook.js?v=1"></script>
+  <script type="module" src="notebook/notebook.js?v=23"></script>
 
 </body>
 </html>

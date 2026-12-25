@@ -1,4 +1,4 @@
-import * as T from './three.js?v=4';
+import * as T from './three.js?v=5';
 
 /* The butterfly knife. Two bowed handles on pins, a swept blade, and a finish that never holds still.
    DESIGNS is the list of looks. Each has a pattern, four colors, and the metal of the handles. A different one comes out every time.

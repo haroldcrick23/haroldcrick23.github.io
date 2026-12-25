@@ -1,5 +1,9 @@
 /* The screen press. One shirt is one turn of a wheel, from 0 to 1, and every sound has its place on it.
    Scrolling turns the wheel, so the sounds come quicker, slower or not at all, exactly like the picture. */
+/* ---------- Change these ---------- */
+const PLASTIC_LOUDNESS = 0.22;   // how loud the packages are: opening, ripping, throwing the plastic away. 0 is silent, 1 is very loud
+const SHIRT_LOUDNESS   = 0.17;   // how loud the t-shirts are: shaking, putting on, taking off, throwing
+/* ---------------------------------- */
 (() => {
 const S = window.sound, SEC = 13, { floor, min, max, abs, sin, cos, PI, hypot } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, soft = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * x * (x * (x * 6 - 15) + 10); }, mod = (a, n) => ((a % n) + n) % n;
 /* where things stand in the room */
@@ -10,6 +14,7 @@ const SPEED = {"off":[0.0,0.02,0.07,0.21,0.47,0.93,1.26,1.27,0.78,0.83,0.99,1.33
 
 /* [when, sound, where, how loud, also when the wheel turns back, only for this shirt] */
 const CUES = [];
+const PACK = ['grab', 'pinch', 'rip', 'toss', 'plasticland'], COTTON = ['shake', 'whip', 'pat', 'tug', 'slideon', 'slideoff', 'clothland'], part = (n) => PACK.includes(n) ? PLASTIC_LOUDNESS : COTTON.includes(n) ? SHIRT_LOUDNESS : 1;
 const cue = (when, name, where, gain = 1, o = {}) => CUES.push({ p: mod(when, 1), name, where, gain, ...o });
 /* the machine */
 cue(.000, 'button', DESK, .55, { back: 1 }); cue(.425, 'button', DESK, .55, { back: 1 });
@@ -26,20 +31,21 @@ cue(.203, 'mugup', DESK, .42); cue(.246, 'sip', MAN, .55); cue(.317, 'mugdown', 
 for (const t of [.037, .0705, .1705, .1936, .2308, .2667, .3026, .3372, .4372, .4705, .8667, .9026, .9385, .9718]) cue(t, 'step', [1.9, 0, 2.1], .42, { back: 1 });
 cue(.366, 'grab', BOX, .55); cue(BAG0 + .30 / SEC, 'pinch', BAG, .40); cue(BAG0 + .62 / SEC, 'pinch', BAG, .40);
 cue(BAG0 + 2.165 / SEC, 'rip', BAG, .95); cue(BAG0 + 3.36 / SEC, 'toss', BAG, .55); cue(BAG0 + 4.20 / SEC, 'plasticland', [2.4, 0, 2.9], .45);
-cue(LOAD + .80 / SEC, 'shake', BAG, .75); cue(LOAD + 1.02 / SEC, 'shake', BAG, .90); cue(LOAD + 1.62 / SEC, 'whip', BAG, .40);
+cue(LOAD + .80 / SEC, 'shake', BAG, .55); cue(LOAD + 1.02 / SEC, 'shake', BAG, .65); cue(LOAD + 1.62 / SEC, 'whip', BAG, .25);
+cue(LOAD + 2.30 / SEC, 'slideon', BOARD, .80);
 cue(1.1120, 'pat', BOARD, .50); cue(1.1210, 'pat', BOARD, .36); cue(1.1385, 'tug', BOARD, .36);
 /* the one who takes them off */
 for (const t of [.036, .081, .124, .168, .633, .669, .705, .741, .777, .86, .904, .947, .991]) cue(t, 'step', [0, 0, 3.3], .38, { back: 1 });
-cue(.8035, 'peel', at(0, 1.9), .62); for (let k = 0; k < 4; k++) { cue(THROW + WHIP[k] / SEC, 'whip', SHOW, .85, { of: k }); cue(THROW + LAND[k] / SEC, 'clothland', PILE, .80, { of: k }); }
+cue(OFF + .28 / SEC, 'slideoff', at(0, 1.9), .80); for (let k = 0; k < 4; k++) { cue(THROW + WHIP[k] / SEC, 'whip', SHOW, .85, { of: k }); cue(THROW + LAND[k] / SEC, 'clothland', PILE, .80, { of: k }); }
 CUES.sort((a, b) => a.p - b.p);
 
 let fired = null, was = null, ran = null, vol = 1, bed = null; const last = {};
 /* where something is on the screen, and how near */
 const place = (w) => { const m = press.vp, e = press.eye; if (!m) return [0, 1]; const x = m[0] * w[0] + m[4] * w[1] + m[8] * w[2] + m[12], q = m[3] * w[0] + m[7] * w[1] + m[11] * w[2] + m[15]; return [clamp(x / max(q, .5) * .75, -.85, .85), clamp(6.6 / max(1.6, hypot(e[0] - w[0], e[1] - w[1], e[2] - w[2])), .5, 1.8)]; };
-const play = (c, P, wait, v, turn) => { if (c.of !== undefined && mod(turn - (c.p < .785 ? 10 : 9), 4) !== c.of) return; const t = window.SOUNDLOG ? SOUNDLOG.now : S.ctx ? S.ctx.currentTime : 0; if (v > 2.5 && (c.name === 'drag' || c.name === 'exhale' || c.name === 'sip')) return; if (t + wait - (last[c.name] ?? -9) < (v > 2.5 ? .11 : .012)) return; last[c.name] = t + wait; const [pan, near] = place(c.where), fast = v > 1.6; S.play(c.name, { in: wait, pan, gain: c.gain * near * (fast ? max(.35, 1.25 - v * .10) : 1), rate: fast ? min(1.35, 1 + (v - 1.6) * .05) : 1, long: fast ? max(.10, 2.2 / v) : undefined }); };
+const play = (c, P, wait, v, turn) => { if (c.of !== undefined && mod(turn - (c.p < .785 ? 10 : 9), 4) !== c.of) return; const t = window.SOUNDLOG ? SOUNDLOG.now : S.ctx ? S.ctx.currentTime : 0; if (v > 2.5 && (c.name === 'drag' || c.name === 'exhale' || c.name === 'sip')) return; if (t + wait - (last[c.name] ?? -9) < (v > 2.5 ? .11 : .012)) return; last[c.name] = t + wait; const [pan, near] = place(c.where), fast = v > 1.6; S.play(c.name, { in: wait, pan, gain: c.gain * part(c.name) * near * (fast ? max(.35, 1.25 - v * .10) : 1), rate: fast ? min(1.35, 1 + (v - 1.6) * .05) : 1, long: fast ? max(.10, 2.2 / v) : undefined }); };
 const AHEAD = .11;
 
-S.load('press', 1); S.room(1.1, .34, 2600);
+S.load('press', 2); S.room(1.1, .34, 2600);
 S.tick = (dt) => {
   const P = press.P, vel = press.vel, v = abs(vel) * SEC, clock = press.clock;                      // v: 1 is the speed it runs at by itself
   if (!bed && S.ctx) { bed = { hum: S.bed('press-hum', { room: .15 }), turn: S.bed('press-turn', { room: .5 }), pull: S.bed('press-pull', { room: .4 }), lamp: S.bed('press-lamp', { room: .2 }), plastic: S.bed('press-plastic', { room: .4 }), cloth: S.bed('press-cloth', { room: .4 }), cloth2: S.bed('press-cloth', { room: .4 }) }; }
@@ -57,8 +63,8 @@ S.tick = (dt) => {
   bed.turn.set(.62 * mn * min(1.25, Math.pow(turning, .7)), clamp(.78 + .30 * turning, .7, 1.7), mp * .6, 1400 + 5200 * min(1.4, turning), .05);
   const near = place(at(9, 1.7)); bed.pull.set(.52 * mn * min(1.2, Math.pow(pulling, .8)), clamp(.86 + .16 * pulling, .8, 1.6), (mp + near[0] * .3) * .6, 2200 + 4200 * min(1.5, pulling), .04);
   bed.lamp.set(.17 * mn * (ss(.05, .11, f) - ss(.34, .46, f)), 1, place(at(4, 1.7))[0] * .7, 9000, .10);
-  const slow = v < .02 ? 0 : min(1.15, Math.pow(v, .8)), g = f >= .30 ? f : f + 1, T = (g - BAG0) * SEC, walk = g > .372 && g < BAG0 ? .016 + .014 * abs(sin((g - .4085) * 48)) : 0, crumple = max(walk, g >= BAG0 ? read(SPEED.bag, T, 15) : 0), [bp, bn] = place(BAG); bed.plastic.set(min(1.1, crumple * 15) * slow * bn * .85, clamp(.92 + crumple * 2.2, .9, 1.2), bp, 3500 + crumple * 170000, .03);
-  const age = f < .785 ? f + 1 : f, A = floor(P) - (f < .785 ? 10 : 9), mine = age < THROW ? read(SPEED.off, (age - OFF) * SEC, 10) : read(SPEED.throw[mod(A, 4)], (age - THROW) * SEC, 10) * .8, his = read(SPEED.load, (g - LOAD) * SEC, 10), [cp, cn] = place(SHOW); bed.cloth.set(min(1.1, mine * mine * .10 + mine * .10) * slow * cn, clamp(.86 + mine * .09, .8, 1.3), cp, 2200 + mine * 2600, .04); bed.cloth2.set(min(1.1, his * his * .10 + his * .10) * slow * bn, clamp(.88 + his * .09, .8, 1.3), bp, 2200 + his * 2600, .04);
+  const slow = v < .02 ? 0 : min(1.15, Math.pow(v, .8)), g = f >= .30 ? f : f + 1, T = (g - BAG0) * SEC, walk = g > .372 && g < BAG0 ? .016 + .014 * abs(sin((g - .4085) * 48)) : 0, crumple = max(walk, g >= BAG0 ? read(SPEED.bag, T, 15) : 0), [bp, bn] = place(BAG); bed.plastic.set(min(1.1, crumple * 15) * slow * bn * .85 * PLASTIC_LOUDNESS, clamp(.96 + crumple * .8, .95, 1.05), bp, 3000 + crumple * 90000, .03);
+  const age = f < .785 ? f + 1 : f, A = floor(P) - (f < .785 ? 10 : 9), mine = age < THROW ? read(SPEED.off, (age - OFF) * SEC, 10) : read(SPEED.throw[mod(A, 4)], (age - THROW) * SEC, 10) * .8, his = read(SPEED.load, (g - LOAD) * SEC, 10), [cp, cn] = place(SHOW); bed.cloth.set(min(1, mine * .30) * slow * cn * SHIRT_LOUDNESS, .97 + mine * .02, cp, 2600 + mine * 1800, .09); bed.cloth2.set(min(1, his * .30) * slow * bn * SHIRT_LOUDNESS, .97 + his * .02, bp, 2600 + his * 1800, .09);
 };
 S.cues = CUES;
 })();

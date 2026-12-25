@@ -286,7 +286,7 @@ const backAngle = () => mix(body.R.a, PI - body.L.a, body.end), backHinge = () =
 /* From the back, onward: the hands take the book down, turn it over out of sight, and bring it up with the front cover to you again */
 function turnOver() { if (state.over || body.endFree || body.end < 1 || right.act || left.act || state.idle < 1.1) return false; state.over = { t: 0 }; state.wait.length = 0; state.idle = 0; return true; }
 function overStep(dt) {
-  const o = state.over; if (!o) return; o.t += dt; const deep = view.y + 2.9 + view.d * .12, a = .52, b = .62, c = 1.45; if (o.t < a) body.low = deep * Math.pow(o.t / a, 2.2); else if (o.t < b) body.low = deep; else { const u = clamp((o.t - b) / (c - b)); body.low = deep * (Math.pow(1 - u, 3) - .055 * Math.sin(PI * u) * u * (1 - u) * 4); }
+  const o = state.over; if (!o) return; o.t += dt; const deep = view.y + 1.9 + view.d * .34, a = .52, b = .62, c = 1.45; if (o.t < a) body.low = deep * Math.pow(o.t / a, 2.2); else if (o.t < b) body.low = deep; else { const u = clamp((o.t - b) / (c - b)); body.low = deep * (Math.pow(1 - u, 3) - .055 * Math.sin(PI * u) * u * (1 - u) * 4); }
   if (o.t >= a && !o.done) { o.done = true; turned = -1; body.end = body.cov = body.open = body.f = 0; body.R.a = body.R.v = body.L.v = 0; body.L.a = REST; right.at = 1; left.at = 0; right.fade = left.fade = null; tops(); o.jump = true; }
   if (o.t >= c) { body.low = 0; state.over = null; } }
 const falling = (k) => leaves.some((l) => l.live && !l.pin && (l.goal || l.drop ? ((l.goal || l.drop) < 0 ? 'L' : 'R') === k : l.idle === k));

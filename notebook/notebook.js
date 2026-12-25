@@ -43,19 +43,28 @@ function rule(x) {                                                   // wide rul
 const asTexture = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
 const sheetOf = (draw) => { const c = document.createElement('canvas'); c.width = PW; c.height = PH; const x = c.getContext('2d'); x.drawImage(grainy, 0, 0); draw(x); return asTexture(c); };
 const bare = sheetOf(() => {}), drawn = new Map(), art = new Map(), dressed = new Set();      // bare: plain white paper
-const SMALL = Math.min(screen.width, screen.height) < 700, file = (u) => SMALL ? u.replace('/pages/', '/pages/small/') : u;
 function written(n, p) { if (!drawn.has(n)) drawn.set(n, sheetOf((x) => { if (p.ruled) rule(x); const cm = PW / 18.4; x.fillStyle = '#22242c'; x.font = `${.62 * cm}px "Bradley Hand", "Segoe Print", cursive`; (p.text || '').split('\n').forEach((l, i) => x.fillText(l, 3.4 * cm, (3.1 + .87 * i - .14) * cm)); })); return drawn.get(n); }
 function look(n, loose) { const p = n >= 0 && n <= SHEETS * 2 && PAGES[n]; if (!p) return bare; const u = loose && p.sheer || p.image; return u ? art.get(u)?.t || bare : written(n, p); }      // the picture for page n, or white paper until it is here
 function show(m, n, loose = false) { if (m.userData.film) { m.userData.n = n; return; } m.userData.n = n; m.userData.loose = loose; dressed.add(m); m.map = m.emissiveMap = look(n, loose); }
+let thin = Math.min(screen.width, screen.height) < 700, lines = 0;    // phones and slow connections get the smaller pictures
+const files = new Map(), urls = (n) => { const p = PAGES[n]; return p ? [p.image, p.sheer].filter(Boolean) : []; };
+async function pull(u, small = thin) {                                // download one picture and keep it; every page is on its way long before it is needed
+  const f = files.get(u) || { blob: null, tries: 0 }; files.set(u, f); lines++; f.lines = (f.lines || 0) + 1;
+  try { const r = await fetch(small ? u.replace('/pages/', '/pages/small/') : u, { signal: AbortSignal.timeout?.(30000) }); if (!r.ok) throw r.status; const b = await r.blob(); f.blob ||= b; } catch (e) { if (++f.tries > 4) f.failed = true; f.again = performance.now() + 600 * f.tries; }
+  lines--; f.lines--; }
 async function fetchArt(u) {                                          // decoded away from the main thread, so a page turn never waits for it
-  const a = { t: null }; art.set(u, a); try { const b = await (await fetch(file(u))).blob(), im = await createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }), t = new T.Texture(im); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; a.wait = t; } catch (e) { a.failed = true; } return a; }
+  const a = { t: null, late: 0 }; art.set(u, a); try { if (!files.get(u)?.blob) await pull(u); const im = await createImageBitmap(files.get(u).blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }), t = new T.Texture(im); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; a.wait = t; } catch (e) { a.failed = true; } return a; }
 function hang(a) { renderer.initTexture(a.wait); a.t = a.wait; a.wait = null; for (const m of dressed) m.map = m.emissiveMap = look(m.userData.n, m.userData.loose); }
-let busy = false, nextLook = 0;
-function tend(dt) {                                                   // fetch the pages just ahead and just behind, nearest first; forget the ones far away
-  const still = !state.trick && !right.act && !left.act && !leaves.some((l) => l.live), here = Math.max(0, turned) * 2 + .5; for (const a of art.values()) if (a.wait && (still || ++a.late > 90)) { hang(a); return; } else if (a.wait) a.late ??= 0;
-  if (busy || (nextLook -= dt) > 0) return; nextLook = .08; let best = null, far = 15;
-  for (const k in PAGES) { const d = Math.abs(k - here) - (k > here ? 1 : 0); for (const u of [PAGES[k].image, PAGES[k].sheer]) if (u) { const a = art.get(u); if (!a && d < far) { far = d; best = u; } else if (a && a.t && d > 24 && +k > 1) { a.t.image.close?.(); a.t.dispose(); art.delete(u); } } }
-  if (best) { busy = true; fetchArt(best).then(() => { busy = false; }); } }
+let decoding = 0, nextLook = 0, heldAt = 0;
+function tend(dt) {                                                   // nearest pages first: download all of them, unpack the ones close by, forget the ones far away
+  if ((nextLook -= dt) > 0) return; nextLook = .04; const now = performance.now(), here = Math.max(0, turned) * 2 + .5, still = !state.trick && !right.act && !left.act && !leaves.some((l) => l.live), list = [];
+  for (const k in PAGES) for (const u of urls(k)) list.push({ u, k: +k, d: k > here ? k - here : (here - k) * 1.6 }); list.sort((a, b) => a.d - b.d); let hung = false;
+  for (const { u, k, d } of list) { const a = art.get(u), f = files.get(u);
+    if (!f ? lines < 4 : !f.blob && !f.lines && !f.failed && f.again < now && lines < 4) pull(u);
+    if (a?.wait) { if (!hung && (still || d < 9 || ++a.late > 30)) { hung = true; hang(a); } } else if (!a && d < 13 && decoding < 2 && files.get(u)?.blob) { decoding++; fetchArt(u).then(() => { decoding--; }); } else if (a?.t && d > 20 && k > 1) { a.t.image.close?.(); a.t.dispose(); art.delete(u); } } }
+function ready(d) {                                                   // are the pictures for the next turn here? if not, the hand waits: no page is ever shown blank
+  const N = turned + [right, left].reduce((a, h) => a + (h.act && h.act.dir && !h.act.counted ? h.act.dir : 0), 0), miss = (d > 0 ? [2 * N + 1, 2 * N + 2, 2 * N + 3] : [2 * N, 2 * N - 1, 2 * N - 2]).flatMap(urls).filter((u) => !(art.get(u)?.t || art.get(u)?.failed || files.get(u)?.failed));
+  if (!miss.length) { heldAt = 0; return true; } const now = performance.now(); heldAt ||= now; if (now - heldAt > 1200) { thin = true; for (const u of miss) { const f = files.get(u); if (f && !f.blob && !f.rush) { f.rush = true; pull(u, true); } } } return false; }
 
 const FILM = new T.Color().setRGB(.99, 0, 0, T.SRGBColorSpace);
 const WHITE = new T.Color(1.06, 1.095, 1.14);                          // the window is a little warm; the paper should not be
@@ -276,7 +285,7 @@ const coverAngle = () => mix(body.R.a, PI - body.L.a, body.cov ?? 0), coverHinge
 const falling = (k) => leaves.some((l) => l.live && !l.pin && (l.goal || l.drop ? ((l.goal || l.drop) < 0 ? 'L' : 'R') === k : l.idle === k));
 function begin() {                                                    // the next page, if a hand is free to take it
   const d = state.wait[0]; if (!d || state.trick) return; const last = d > 0 && turned === END, h = d > 0 && !last ? right : left, o = other(h), a = h.act; if (o.act && !(o.act.kind === 'turn' && o.act.t > 1.42)) return; if (body.covFree || (body.cov > 0 && body.cov < 1)) return; if (leaves.some((l) => l.live && (l.goal || l.drop) && (l.goal || l.drop) !== d) || h.fade && h.fade.dur > .2) return;
-  const isCover = last || (d > 0 ? turned < 0 : turned === 0); if (a) { if (a.kind !== 'turn' || a.t < PASS || a.t > 1.34 || isCover) { if (!a || a.kind !== 'turn' || a.t < HOME - .02) return; } } if (isCover && leaves.some((l) => l.live)) return; state.wait.shift();
+  const isCover = last || (d > 0 ? turned < 0 : turned === 0); if (a) { if (a.kind !== 'turn' || a.t < PASS || a.t > 1.34 || isCover) { if (!a || a.kind !== 'turn' || a.t < HOME - .02) return; } } if (isCover ? leaves.some((l) => l.live) : !ready(d)) return; state.wait.shift();
   if (a && a.t < 1.4) { const old = { ...a }; h.blendFrom((dt) => { old.t += dt * old.speed; return turning(h, old.t); }, .16); }        // already reaching for the next one: no need to hold the book in between
   if (last) { body.fold = 1; state.wait.length = 0; } h.act = isCover ? { kind: last ? 'end' : d > 0 ? 'open' : 'shut', dir: d, t: 0, speed: 1 } : { kind: 'turn', dir: d, t: a && a.t < 1.4 ? .21 : 0, speed: 1.06 }; }
 function pinTo(l, h, k) { const w = h.root.localToWorld(h.padNow(0).lerp(h.padNow(1), .5 * k)); w.applyMatrix4(body.inv); l.pin = { x: w.x, y: w.y, z: clamp(w.z, -1.1, 1.1), s: GRIP }; }
@@ -352,7 +361,7 @@ canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.a
   stackR = new Stack('R'); stackL = new Stack('L'); show(stackR.top.material, 1); show(stackL.top.material, 0); leaves = Array.from({ length: 4 }, () => new Leaf()); knife = makeKnife(scene, studio); size(); addEventListener('resize', size); body.cov = 0; moveBody(.016, 0);
   right = new Hand(1); left = new Hand(-1); for (const h of [right, left]) h.update(1, 0, holding(h), ELBOW.clone().applyMatrix4(planeOf(h))); let clock = 0;
   if (location.hash === '#knife') { body.cov = body.open = 1; turned = 12; body.f = .12; left.at = 1; show(stackR.top.material, 25); show(stackL.top.material, 24); setTimeout(() => trick(), 1400); }
-  window.notebook = { T, art, tend, show, stacks: [stackR, stackL], twinkle, book: bookGroup, knife, MOVES, readMove, basis, HAND, v3, state, flip, trick, right, left, leaves, body, view, camera, renderer, scene, gapOf, planeOf, side, PLAYS, get turned() { return turned; }, set turned(n) { turned = n; body.fold = 0; body.f = share(); body.cov = body.open = n >= 0 ? 1 : 0; left.at = n >= 0 ? 1 : 0; for (const l of leaves) l.live = l.group.visible = false; tops(); for (let i = 0; i < 60; i++) moveBody(.016, 0); }, step(dt) { clock += dt; frame(dt, clock); } };
+  window.notebook = { T, art, files, tend, show, stacks: [stackR, stackL], twinkle, book: bookGroup, knife, MOVES, readMove, basis, HAND, v3, state, flip, trick, right, left, leaves, body, view, camera, renderer, scene, gapOf, planeOf, side, PLAYS, get turned() { return turned; }, set turned(n) { turned = n; body.fold = 0; body.f = share(); body.cov = body.open = n >= 0 ? 1 : 0; left.at = n >= 0 ? 1 : 0; for (const l of leaves) l.live = l.group.visible = false; tops(); for (let i = 0; i < 60; i++) moveBody(.016, 0); }, step(dt) { clock += dt; frame(dt, clock); } };
   for (const a of art.values()) if (a.wait) hang(a); leaves[0].put(0, 'R'); leaves[0].draw(); leaves[1].put(0, 'R'); leaves[1].dress(0, 1); leaves[1].draw(); for (const k of [2, 3]) { leaves[k].put(0, 'R'); leaves[k].dress(0, k); leaves[k].draw(); } for (const l of leaves) l.group.visible = true; knife.group.visible = true; knife.set(new M4().makeTranslation(0, 0, -view.d + 1), 1, -1); dtNow = .001; drawBook(); renderer.render(scene, camera); renderer.getContext().finish(); for (const l of leaves) l.live = l.group.visible = false; knife.group.visible = false; frame(.016, 0); document.body.classList.add('ready');      // draw everything once before anyone sees it
   let last = performance.now(); const loop = (now) => { const dt = Math.min(.034, Math.max(.001, (now - last) / 1000)); last = now; clock += dt; frame(dt, clock); requestAnimationFrame(loop); }; if (!window.STILL) requestAnimationFrame(loop);
 })();

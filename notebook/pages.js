@@ -14,13 +14,4 @@
    `image` is how the page looks lying flat, with the next page showing through. */
 const p = (n) => `notebook/pages/${n}.webp`;
 export const PAGES = {
-  1: { image: p('01') },                               // seen again
-  2: { image: p('02') }, 3: { image: p('03') },        // window seat
-  4: { image: p('04') }, 5: { image: p('05') },        // cherry blossoms, kobe
-  6: { image: p('06') }, 7: { image: p('07') },        // same route
-  8: { image: p('08') }, 9: { image: p('09') },        // eyes
-  10: { image: p('10') },                              // bangkok, and a receipt for the films
-  11: { image: p('11'), sheer: p('11-sheer') },        // tracing paper, over the next page
-  12: { image: p('12'), sheer: p('12-sheer') },
-  13: { image: p('13') },                              // ha giang
 };

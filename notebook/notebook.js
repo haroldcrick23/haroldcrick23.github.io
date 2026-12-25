@@ -1,5 +1,5 @@
-import * as T from './three.js';
-import { PAGES } from './pages.js';
+import * as T from './three.js?v=3';
+import { PAGES } from './pages.js?v=3';
 
 /* ---------- Things you can change ---------- */
 const SHEETS      = 100;             // 100 sheets, 200 pages
@@ -317,6 +317,6 @@ canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); canvas.a
   right = new Hand(1); left = new Hand(-1); for (const h of [right, left]) { h.go(holding(h), .01); h.update(.02, 0); } let clock = 0;
   if (location.hash === '#knife') { body.cov = body.open = 1; turned = 12; body.f = .12; stackR.top.material.map = page(25); stackL.top.material.map = page(24); setTimeout(() => trick(), 1400); }
   window.notebook = { basis, HAND, v3, state, flip, trick, right, left, leaves, body, view, camera, renderer, scene, TRICKS, get turned() { return turned; }, set turned(n) { turned = n; body.f = share(); body.cov = body.open = n >= 0 ? 1 : 0; stackR.top.material.map = page(n * 2 + 1); stackL.top.material.map = n > 0 ? page(n * 2) : bare; for (let i = 0; i < 60; i++) moveBody(.016, 0); }, POSE, step(dt) { clock += dt; frame(dt, clock); } };
-  leaves[0].put(0, 'R'); leaves[0].draw(); knife.group.visible = true; dtNow = .001; drawBook(); renderer.render(scene, camera); renderer.getContext().finish(); leaves[0].live = leaves[0].group.visible = false; knife.group.visible = false; frame(.016, 0); document.body.classList.add('ready');      // draw everything once before anyone sees it
+  leaves[0].put(0, 'R'); leaves[0].draw(); knife.group.visible = true; knife.set(new M4().makeTranslation(0, 0, -view.d + 1), .5, .5); dtNow = .001; drawBook(); renderer.render(scene, camera); renderer.getContext().finish(); leaves[0].live = leaves[0].group.visible = false; knife.group.visible = false; frame(.016, 0); document.body.classList.add('ready');      // draw everything once before anyone sees it
   let last = performance.now(); const loop = (now) => { const dt = Math.min(.034, Math.max(.001, (now - last) / 1000)); last = now; clock += dt; frame(dt, clock); requestAnimationFrame(loop); }; if (!window.STILL) requestAnimationFrame(loop);
 })();

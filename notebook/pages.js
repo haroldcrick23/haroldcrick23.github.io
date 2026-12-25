@@ -13,26 +13,26 @@
    sheer: a see-through picture, for a sheet of tracing paper. That sheet shows it while it is turning;
    `image` is how the page looks lying flat, with the next page showing through.
    film: a sheet of see-through red plastic.   cut: a page with a hole in it (the hole is see-through in `sheer`). */
-const p = (n) => `notebook/pages/v8-${n}.webp`;
+const p = (n) => `notebook/pages/v9-${n}.webp`;
 export const PAGES = {
-  // he walks me
+  // head
   0: { image: p('01-l') }, 1: { image: p('01-r') },
-  // the phone
+  // wheels
   2: { image: p('02-l') }, 3: { image: p('02-r') },
-  // no running
+  // bones
   4: { image: p('03-l') }, 5: { image: p('03-r') },
-  // for you
+  // pile
   6: { image: p('04-l') }, 7: { image: p('04-r') },
-  // everybody going home
+  // felt tip
   8: { image: p('05-l') }, 9: { image: p('05-r') },
-  // everybody is asleep
+  // animal
   10: { image: p('06-l') }, 11: { image: p('06-r') },
-  // i am fine
+  // everybody
   12: { image: p('07-l') }, 13: { image: p('07-r') },
-  // it will pass
+  // too many legs
   14: { image: p('08-l') }, 15: { image: p('08-r') },
-  // louder
+  // hands
   16: { image: p('09-l') }, 17: { image: p('09-r') },
-  // good dog
+  // the end of the crayons
   18: { image: p('10-l') }, 19: { image: p('10-r') },
 };

@@ -191,7 +191,7 @@ const raised = (h) => () => ({ p: v3(2.25, 1.02, 1.9), q: basis(v3(-.5, -.34, -.
 function flip(dir) {                                                  // +1 onward, -1 back
   const N = turned + state.wait.reduce((a, b) => a + b, 0) + (state.busy ? state.dir : 0) + dir; if (N < -1 || N > SHEETS || state.wait.length > 5) return false; state.wait.push(dir); state.idle = 0; return true; }
 function begin() {
-  const dir = state.dir = state.wait.shift(), h = dir > 0 ? right : left, o = other(h), hurry = state.hurry = 1 + Math.min(1.5, state.wait.length * .5), isCover = dir > 0 ? turned < 0 : turned === 0; state.busy = true; state.t = 0; state.phase = 'reach'; state.hand = h; state.isCover = isCover;
+  const dir = state.dir = state.wait.shift(), h = dir > 0 ? right : left, o = other(h), isCover = dir > 0 ? turned < 0 : turned === 0, hurry = state.hurry = 1 + Math.min(isCover ? .35 : 1.5, state.wait.length * .5); state.busy = true; state.t = 0; state.phase = 'reach'; state.hand = h; state.isCover = isCover;
   let leaf; if (isCover) leaf = current = coverLeaf; else { leaf = current = leaves.find((l) => !l.group.visible) || leaves[0]; leaf.put(dir > 0 ? turned : turned - 1); leaf.t = dir > 0 ? 0 : 1; leaf.pull = 0; leaf.twist = 0; leaf.shape(); }
   leaf.dir = dir; leaf.free = false; leaf.v = 0; if (!isCover) { under(leaf, dir); } h.go(holding(h, leaf, isCover ? .72 : .70 + Math.random() * .22), .34 / hurry, .16); if (!state.trick) o.go(resting(o), .4); }
 function under(leaf, dir) { if (dir > 0) stackR.top.material.map = page((leaf.sheet + 1) * 2 + 1); else stackL.top.material.map = leaf.sheet ? page(leaf.sheet * 2) : bare; }

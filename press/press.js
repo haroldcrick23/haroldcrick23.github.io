@@ -15,7 +15,7 @@ const here = document.currentScript?.src || new URL('press/press.js', location.h
 
 /* ---- what is in the file ---- */
 const files = SCREENS.map((n) => `art/${n}.webp?v=2`), pics = files.map((f) => fetch(url(f)).then((r) => r.blob())), decal = fetch(url('floor.webp?v=1')).then((r) => r.blob());
-const raw = await new Response((await fetch(url('press.bin?v=7'))).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), hl = new DataView(raw).getUint32(0, true), HEAD = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))), D0 = 4 + hl, arr = (T, [o, n]) => new T(raw, D0 + o, n);
+const raw = await new Response((await fetch(url('press.bin?v=8'))).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), hl = new DataView(raw).getUint32(0, true), HEAD = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, hl))), D0 = 4 + hl, arr = (T, [o, n]) => new T(raw, D0 + o, n);
 
 /* ---- drawing tools ---- */
 const GL = gl, prog = (vs, fs) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const o = gl.createShader(t); gl.shaderSource(o, '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2DArray;\n' + s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p)); const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[n] = gl.getUniformLocation(p, n); } return { p, u }; };

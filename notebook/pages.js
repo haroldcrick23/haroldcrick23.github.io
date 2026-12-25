@@ -12,6 +12,18 @@
 
    sheer: a see-through picture, for a sheet of tracing paper. That sheet shows it while it is turning;
    `image` is how the page looks lying flat, with the next page showing through. */
-const p = (n) => `notebook/pages/${n}.webp`;
-export const PAGES = {
+const p = (n) => `notebook/pages/last-${n}.webp`;
+export const PAGES = {                                                 // things that don't last, no. 1
+  1: { image: p('01') },                               // title
+  2: { image: p('02') }, 3: { image: p('03') },        // the window at night
+  4: { image: p('04') }, 5: { image: p('05') },        // while it lasts
+  6: { image: p('06') }, 7: { image: p('07') },        // back in 5 minutes
+  8: { image: p('08') },                               // the door
+  9: { image: p('09'), sheer: p('09-sheer') },         // tracing paper, over the next page
+  10: { image: p('10'), sheer: p('10-sheer') },
+  11: { image: p('11') },                              // last light
+  12: { image: p('12') }, 13: { image: p('13') },      // posters
+  14: { image: p('14') }, 15: { image: p('15') },      // before, after
+  16: { image: p('16') }, 17: { image: p('17') },      // moth
+  18: { image: p('18') }, 19: { image: p('19') },      // the window in the morning
 };

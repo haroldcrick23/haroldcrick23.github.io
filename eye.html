@@ -32,7 +32,7 @@ const SLIP             = [0.012, 0.030];         // how far the glasses slide wi
 const TOO_FAR          = 0.25;                   // this far down, a finger comes to push them back up
 const STARE            = [20, 34];               // seconds without a blink before the eyes start to water
 const LIFE             = [13, 28];               // seconds between the little things a face does by itself. Bigger numbers, calmer face
-const HABITS           = ['glance', 'fog', 'twitch', 'scrunch', 'cloud', 'glance', 'blush', 'sweat', 'twitch', 'frown'];      // each comes up once a round, in random order. Take one out and it never happens
+const HABITS           = ['glance', 'fog', 'twitch', 'scrunch', 'glance', 'blush', 'sweat', 'twitch', 'frown'];      // each comes up once a round, in random order. Take one out and it never happens
 /* The designs themselves are in eye/designs.js */
 
 
@@ -49,7 +49,7 @@ in vec2 p, scr; out vec4 o;
 uniform sampler2D face, lens, iris, white, light, art, glasses, shade, crossed, finger, dim;
 uniform vec4 design;                                // is there one, how much of the eyeball its picture covers, same way round in both eyes, one eye the negative of the other
 uniform vec4 tense;                                 // how hard the eyes are squeezed, how pink they are, a twitch on either side
-uniform vec4 mood;                                  // fog on the glasses, a blush, a cloud over the sun
+uniform vec4 mood;                                  // fog on the glasses, a blush
 uniform vec4 brow;                                  // the frown, each brow lifted, nose wrinkled
 uniform vec4 slid;                                  // the glasses: sideways, down, turned; and how wet the eyes are
 uniform vec4 push;                                  // the finger: where, turned, and is it there
@@ -220,7 +220,6 @@ void main() {
     c = mix(c, c * .40 + vec3(.80, .785, .765) * (.52 + .05 * fine), f * .92); }
   vec4 fr = texture(glasses, full(clamp(g, vec2(-1.65, -1.37), vec2(1.65, 1.37)))); c = c * (1. - fr.a) + fr.rgb;
   if (push.w > .5) { vec2 u = vec2((f.x + 1.05) / 1.7, (.53 - f.y) / 2.9); if (u.x > 0. && u.x < 1. && u.y > 0. && u.y < 1.) { vec2 near = u + vec2(.012, -.004); float shd = texture(finger, near).a; c *= 1. - .30 * shd * fr.a; vec4 fi = texture(finger, u); c = c * (1. - fi.a) + fi.rgb; } }
-  if (mood.z > .002) c *= mix(vec3(1.), vec3(.74, .785, .84), smoothstep(0., 1., mood.z * 1.7 - .35 * (p.x / 1.66 + 1.)));       // a cloud goes by outside
   c = mix(c, c * c * (3. - 2. * c), .30) * vec3(1.005, .985, .97);                // photographic contrast
   c *= 1. - .11 * dot(scr, scr);
   c += (hash(gl_FragCoord.xy + fract(time) * 61.) - .5) * .012;                   // a little film grain
@@ -311,14 +310,13 @@ const CRY = {
 const SMALL = {
   fog:   [0, 0, 1.5, .74, 2.3, .66, 3.6, 1, 4.6, .97, 12, 0],                // two breaths, then it dries
   blush: [0, 0, 2.5, 1, 6, 1, 12, 0],
-  cloud: [0, 0, 2.4, 1, 6, 1, 9, 0],
   scrunch: [0, 0, .15, 1, .42, 1, .62, .15, .78, .95, 1.0, .9, 1.3, 0],      // wrinkles the nose, twice, to nudge the glasses up
   flinch: [0, 0, .06, 1, .28, 1, .60, .22, .78, .30, 1.15, 0],
   startle: [0, 0, .07, 1, .35, .85, 1.1, 0]
 };
 const between = ([a, b]) => a + (b - a) * Math.random(), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const acts = {
-  slip: 0, slipTo: 0, slipV: 0, askew: 0, roll: 0, rollTo: 0, push: 99, from: 0, frown: 0, frownFor: 0, twitch: 99, twitchLong: .7, twitchSide: 0, next: between(LIFE), bag: [], fog: 99, blush: 99, cloud: 99, scrunch: 99, flinch: 99, flinchSide: 0, startle: 99, sweat: null, sweated: 0, still: 0, glances: [], gaze: null, dart: [0, 0], dartIn: 1, wide: 0, raise: 99, raiseSide: 0, cry: 99, tears: [], inky: 0, stare: between(STARE), calmed: 0, pan: 0, cross: 0,
+  slip: 0, slipTo: 0, slipV: 0, askew: 0, roll: 0, rollTo: 0, push: 99, from: 0, frown: 0, frownFor: 0, twitch: 99, twitchLong: .7, twitchSide: 0, next: between(LIFE), bag: [], fog: 99, blush: 99, scrunch: 99, flinch: 99, flinchSide: 0, startle: 99, sweat: null, sweated: 0, still: 0, glances: [], gaze: null, dart: [0, 0], dartIn: 1, wide: 0, raise: 99, raiseSide: 0, cry: 99, tears: [], inky: 0, stare: between(STARE), calmed: 0, pan: 0, cross: 0,
   busy() { return this.push < 2.6 || this.cry < 8.5 || this.sweat && this.sweat.t < 9; },
   noticed(far) { if (far > .28 && this.still > 5 && lid.phase === 'open' && !this.busy()) this.startle = 0; if (far > .004) { this.still = 0; this.glances = []; this.gaze = null; } },      // something moved after a long quiet
   poked() { const side = aim.x < 0 ? 0 : 1; if (Math.abs(Math.abs(aim.x) - 1) < .60 && Math.abs(aim.y) < .40 && this.flinch > 1) { this.flinch = 0; this.flinchSide = side; } },
@@ -347,13 +345,13 @@ const acts = {
     const want = Math.max(this.frownFor > 0 ? 1 : 0, clamp((fuss - 14) / 5, 0, 1), this.cry < 9 ? moment('brows', this.cry, CRY) : 0) * (this.push < 2 ? .2 : 1); this.frown += (want - this.frown) * (1 - Math.exp(-dt * (want > this.frown ? 7 : 3.5)));
     if (this.raise < 9) this.raise += dt;
     // small habits, one at a time
-    for (const k of ['twitch', 'fog', 'blush', 'cloud', 'scrunch', 'flinch', 'startle']) if (this[k] < 50) this[k] += dt;
+    for (const k of ['twitch', 'fog', 'blush', 'scrunch', 'flinch', 'startle']) if (this[k] < 50) this[k] += dt;
     this.next -= dt; if (this.next < 0 && lid.phase === 'open' && !this.busy()) { if (!this.bag.length) this.bag = HABITS.map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map((v) => v[1]); const k = this.bag.shift(); if (this.habit(k)) this.next = between(LIFE); else { this.bag.push(k); this.next = 2; } }
     this.still += dt; this.sweated -= dt; if (fuss > 10) this.perspire();                              // wild scrolling is hard work
     if (this.still > 2.5 && this.still - dt <= 2.5 && this.blush > 25 && Math.hypot(Math.abs(aim.x) - .98, aim.y + .66) < .26) this.blush = 0;      // rest the cursor on a cheek
     if (this.glances.length) { const g_ = this.glances[0]; this.gaze = g_; if ((g_[2] -= dt) < 0) { this.glances.shift(); if (!this.glances.length) this.gaze = null; } }
     this.dartIn -= dt; if (this.dartIn < 0) { this.dartIn = .5 + Math.random() * 1.6; this.dart = [(Math.random() - .5) * .07, (Math.random() - .5) * .05]; }                      // eyes are never quite still
-    { const close = Math.min(Math.hypot(aim.x - 1, aim.y), Math.hypot(aim.x + 1, aim.y)), want = (aim.x || aim.y ? .10 * ease((.75 - close) / .6) : 0) - .09 * moment('startle', this.startle, SMALL) + .06 * moment('cloud', this.cloud, SMALL); this.wide += (want - this.wide) * (1 - Math.exp(-dt * (want < this.wide ? 6 : 2.2))); }      // pupils open for whatever comes close, and in the dark
+    { const close = Math.min(Math.hypot(aim.x - 1, aim.y), Math.hypot(aim.x + 1, aim.y)), want = (aim.x || aim.y ? .10 * ease((.75 - close) / .6) : 0) - .09 * moment('startle', this.startle, SMALL); this.wide += (want - this.wide) * (1 - Math.exp(-dt * (want < this.wide ? 6 : 2.2))); }      // pupils open for whatever comes close
     if (this.sweat) { const d = this.sweat; d.t += dt; if (d.t > d.hold) { const y = d.y - d.down, stick = .5 + .5 * Math.sin(y * 19 + d.x * 40) * Math.sin(y * 8 + 1); d.v += ((.05 + .42 * stick * stick + d.down * .16) - d.v) * (1 - Math.exp(-dt * 5)); d.down += d.v * dt; } if (d.t > 15) this.sweat = null; }
     // tears
     this.calmed -= dt; if (lid.phase === 'open' && lid.rest > this.stare && this.calmed <= 0) this.weep(); if (this.cry < 40) this.cry += dt;
@@ -365,7 +363,7 @@ const acts = {
   flutter() { const t = this.twitch, n = this.twitchLong; if (t > n) return 0; return Math.pow(Math.max(0, Math.sin(t * 58 + 1.5 * Math.sin(t * 23))), 1.5) * ease(t / .06) * ease((n - t) / .12) * (.55 + .45 * Math.sin(t * 9)); },
   send(gl, at) {                                                       // hand it all to the picture
     const up = this.raise < 1.4 ? Math.pow(Math.sin(Math.PI * clamp(this.raise / 1.2, 0, 1)), .8) : 0, fl = moment('flinch', this.flinch, SMALL), tl = (this.twitchSide ? 0 : this.flutter()) + (this.flinchSide ? .2 : .9) * fl, tr = (this.twitchSide ? this.flutter() : 0) + (this.flinchSide ? .9 : .2) * fl, sc = moment('scrunch', this.scrunch, SMALL), both = .4 * moment('brows', this.push, PUSH) + .28 * moment('startle', this.startle, SMALL), sniff = (this.cry < 9 ? moment('sniff', this.cry, CRY) : 0) + 1.7 * sc;
-    gl.uniform4f(at.tense, moment('tense', reset.t), Math.max(moment('pink', reset.t), this.cry < 13 ? moment('pink', this.cry, CRY) : 0), tl, tr); gl.uniform4f(at.mood, moment('fog', this.fog, SMALL), moment('blush', this.blush, SMALL), moment('cloud', this.cloud, SMALL), 0);
+    gl.uniform4f(at.tense, moment('tense', reset.t), Math.max(moment('pink', reset.t), this.cry < 13 ? moment('pink', this.cry, CRY) : 0), tl, tr); gl.uniform4f(at.mood, moment('fog', this.fog, SMALL), moment('blush', this.blush, SMALL), 0, 0);
     gl.uniform4f(at.brow, this.frown, both + (this.raiseSide ? 0 : up), both + (this.raiseSide ? up : 0), sniff + .5 * this.frown);
     gl.uniform4f(at.slid, 0, clamp(this.slip - .022 * sniff, -.03, .40), this.roll, this.cry < 10 ? moment('brim', this.cry, CRY) : 0);
     const rise = moment('rise', this.push, PUSH), away = 1.35 + view.h - view.y; gl.uniform4f(at.push, (1 - rise) * -.22, -(1 - rise) * away - (this.push < .86 ? this.from : this.slip) , (1 - rise) * .10, this.push < 2.36 ? 1 : 0); gl.uniform1f(at.inky, this.cry < 17 ? this.inky : 0);

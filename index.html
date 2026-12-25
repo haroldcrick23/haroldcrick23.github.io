@@ -7,15 +7,22 @@
 <meta name="description" content="James Raymond is a designer.">
 <style>
   body {
-    margin: 23px 20px 20px;
+    margin: 0;
+    padding: 23px 20px 20px;
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100svh;
     background: white;
     color: black;
     font: 16px/20px Arial, Helvetica, sans-serif;
     display: grid;
     grid-template-columns: 2fr 1fr;
-    gap: 32px;
+    grid-template-rows: 1fr auto;      /* the last row, Contact, sits at the bottom of the window */
+    column-gap: 32px;
   }
   p { margin: 0 0 20px; }
+  footer { grid-column: 1 / -1; }
+  footer p { margin: 0; }
   /* The little portrait sits where the first line would be indented, and the text wraps around it.
      36px fits beside two lines of text. 56px would fit beside three */
   .about { max-width: 580px; text-wrap: pretty; }
@@ -24,9 +31,9 @@
   a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
   a:hover, a:focus-visible { text-decoration: underline; }
 
-  /* On phones, Work sits under Contact */
+  /* On phones, Work sits under the text, and Contact stays last */
   @media (max-width: 600px) {
-    body { grid-template-columns: 1fr; gap: 0; }
+    body { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
   }
 </style>
 </head>
@@ -43,14 +50,6 @@
 
       <p>Much of the work in this portfolio is self-initiated. It attends to the everyday, and to the subtle variations that surface when the familiar is seen again. Meaning remains provisional, completed by whoever is looking.</p>
     </div>
-
-    <p>
-      Contact:<br>
-      <a href="mailto:jamesacraymond2@gmail.com">jamesacraymond2@gmail.com</a><br>
-      <a href="https://www.linkedin.com/in/jamesraymondii/">https://www.linkedin.com/in/jamesraymondii/</a><br>
-      <a href="https://www.youtube.com/@jamesraymondjr">https://www.youtube.com/@jamesraymondjr</a><br>
-      <a href="https://substack.com/@nirmatri">https://substack.com/@nirmatri</a>
-    </p>
   </main>
 
   <!-- Right column -->
@@ -62,6 +61,17 @@
       <a href="https://www.gotblueprint.com/">https://www.gotblueprint.com/</a>
     </p>
   </section>
+
+  <!-- Bottom of the page -->
+  <footer>
+    <p>
+      Contact:<br>
+      <a href="mailto:jamesacraymond2@gmail.com">jamesacraymond2@gmail.com</a><br>
+      <a href="https://www.linkedin.com/in/jamesraymondii/">https://www.linkedin.com/in/jamesraymondii/</a><br>
+      <a href="https://www.youtube.com/@jamesraymondjr">https://www.youtube.com/@jamesraymondjr</a><br>
+      <a href="https://substack.com/@nirmatri">https://substack.com/@nirmatri</a>
+    </p>
+  </footer>
 
 </body>
 </html>

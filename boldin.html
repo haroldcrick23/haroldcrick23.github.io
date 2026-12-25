@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boldin</title>
+<meta name="description" content="Work for Boldin by James Raymond.">
+<style>
+  html { scrollbar-gutter: stable; }
+  html.open { overflow: hidden; }
+  body { margin: 0; background: white; color: black; font: 16px/20px Arial, Helvetica, sans-serif; }
+
+  .back { position: fixed; top: 23px; left: 20px; z-index: 1; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: none; cursor: pointer; }
+  .back::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; background: white; }
+  .back:hover, .back:focus-visible { text-decoration: underline; }
+
+  /* The grid. Change 17vw to make the squares bigger or smaller, and 4 / 5 to change their shape */
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(150px, 17vw), 1fr)); gap: 10px; padding: 63px 20px 20px; }
+  main a { display: block; aspect-ratio: 4 / 5; background: #eee; cursor: zoom-in; }
+  main img, main video { display: block; width: 100%; height: 100%; object-fit: cover; }
+  main a:focus-visible { outline: 3px solid black; outline-offset: 2px; }
+
+  /* One piece, opened */
+  dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: white; color: inherit; overflow: hidden; cursor: zoom-out; }
+  dialog::backdrop { background: white; }
+  dialog:focus { outline: none; }
+  #big { position: absolute; inset: 63px 20px 20px; container-type: size; }
+  #big > * { position: absolute; inset: 0; margin: auto; display: block; width: min(100cqw, var(--w) * 1px, 100cqh * var(--w) / var(--h)); height: auto; aspect-ratio: var(--w) / var(--h); }
+
+  ::view-transition-group(piece) { animation-duration: .32s; animation-timing-function: cubic-bezier(.3, 0, .1, 1); }
+  ::view-transition-old(piece), ::view-transition-new(piece) { height: 100%; width: 100%; object-fit: cover; overflow: clip; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; }
+</style>
+</head>
+<body>
+
+<a class="back" href="index.html">Back</a>
+
+<!-- ============================================================
+     THE WORK
+     One line each. Delete a line to remove a piece, move it to reorder.
+     To add one, put the full picture in the boldin folder and a smaller
+     copy in boldin/small, then copy a line and change the file names
+     and the width and height of the full picture.
+     The alt text isn't shown. Screen readers read it aloud.
+     ============================================================ -->
+<main>
+  <!-- Posts -->
+  <a href="boldin/post-running-toward.webp"><img src="boldin/small/post-running-toward.webp" width="1080" height="1350" alt="Blurred runner at sunset. Not running out. Running toward." loading="lazy"></a>
+  <a href="boldin/post-silhouettes-field.webp"><img src="boldin/small/post-silhouettes-field.webp" width="1080" height="688" alt="Four people sitting in a field, cut out in green" loading="lazy"></a>
+  <a href="boldin/post-walkers-street.webp"><img src="boldin/small/post-walkers-street.webp" width="1200" height="900" alt="People crossing a cobbled street, cut out in green" loading="lazy"></a>
+  <a href="boldin/post-glasses-green.webp"><img src="boldin/small/post-glasses-green.webp" width="1080" height="1350" alt="Eyes behind large glasses above a green field. Here’s to the part you’ve been waiting for." loading="lazy"></a>
+  <a href="boldin/post-best-returns.webp"><img src="boldin/small/post-best-returns.webp" width="1080" height="1350" alt="Two people laughing, close up. Here’s to more of this, for longer." loading="lazy"></a>
+  <a href="boldin/post-hands-up.webp"><img src="boldin/small/post-hands-up.webp" width="1080" height="1350" alt="Raised hands in black and white. Here’s to the encore." loading="lazy"></a>
+  <a href="boldin/post-one-in-a-crowd.webp"><img src="boldin/small/post-one-in-a-crowd.webp" width="1200" height="800" alt="One green figure in a gray crowd" loading="lazy"></a>
+  <a href="boldin/post-beach-note.webp"><img src="boldin/small/post-beach-note.webp" width="736" height="981" alt="A couple cut out of a beach photo. We said someday. Then we picked a date." loading="lazy"></a>
+  <!-- Glass chart -->
+  <a href="boldin/glass-01-flat-blank.webp"><img src="boldin/small/glass-01-flat-blank.webp" width="1040" height="1264" alt="Glass chart: flat blank" loading="lazy"></a>
+  <a href="boldin/glass-02-flat-frosted.webp"><img src="boldin/small/glass-02-flat-frosted.webp" width="1040" height="1264" alt="Glass chart: flat frosted" loading="lazy"></a>
+  <a href="boldin/glass-03-flat-clear.webp"><img src="boldin/small/glass-03-flat-clear.webp" width="1040" height="1264" alt="Glass chart: flat clear" loading="lazy"></a>
+  <a href="boldin/glass-04-angled-blank.webp"><img src="boldin/small/glass-04-angled-blank.webp" width="1080" height="1350" alt="Glass chart: angled blank" loading="lazy"></a>
+  <a href="boldin/glass-05-angled-frosted.webp"><img src="boldin/small/glass-05-angled-frosted.webp" width="1080" height="1350" alt="Glass chart: angled frosted" loading="lazy"></a>
+  <a href="boldin/glass-06-angled-clear.webp"><img src="boldin/small/glass-06-angled-clear.webp" width="1080" height="1350" alt="Glass chart: angled clear" loading="lazy"></a>
+  <a href="boldin/glass-07-box-1.webp"><img src="boldin/small/glass-07-box-1.webp" width="1080" height="1350" alt="Glass chart: box 1" loading="lazy"></a>
+  <a href="boldin/glass-08-box-2.webp"><img src="boldin/small/glass-08-box-2.webp" width="1080" height="1350" alt="Glass chart: box 2" loading="lazy"></a>
+  <a href="boldin/glass-09-box-3.webp"><img src="boldin/small/glass-09-box-3.webp" width="1080" height="1350" alt="Glass chart: box 3" loading="lazy"></a>
+  <a href="boldin/glass-10-bars-1.webp"><img src="boldin/small/glass-10-bars-1.webp" width="1080" height="1350" alt="Glass chart: bars 1" loading="lazy"></a>
+  <a href="boldin/glass-11-bars-2.webp"><img src="boldin/small/glass-11-bars-2.webp" width="1080" height="1350" alt="Glass chart: bars 2" loading="lazy"></a>
+  <a href="boldin/glass-12-bars-3.webp"><img src="boldin/small/glass-12-bars-3.webp" width="1080" height="1350" alt="Glass chart: bars 3" loading="lazy"></a>
+  <a href="boldin/glass-13-bars-4.webp"><img src="boldin/small/glass-13-bars-4.webp" width="1080" height="1350" alt="Glass chart: bars 4" loading="lazy"></a>
+  <a href="boldin/glass-14-from-sketch.webp"><img src="boldin/small/glass-14-from-sketch.webp" width="1080" height="1350" alt="Glass chart: from sketch" loading="lazy"></a>
+  <a href="boldin/glass-15-panes-dark.webp"><img src="boldin/small/glass-15-panes-dark.webp" width="2712" height="864" alt="Glass chart: panes dark" loading="lazy"></a>
+  <a href="boldin/glass-16-panes-colour.webp"><img src="boldin/small/glass-16-panes-colour.webp" width="2698" height="832" alt="Glass chart: panes colour" loading="lazy"></a>
+  <a href="boldin/glass-17-angled-set.webp"><img src="boldin/small/glass-17-angled-set.webp" width="2906" height="1198" alt="Glass chart: angled set" loading="lazy"></a>
+  <a href="boldin/glass-18-pane-per-year.webp"><img src="boldin/small/glass-18-pane-per-year.webp" width="2492" height="1030" alt="Glass chart: pane per year" loading="lazy"></a>
+  <!-- Charts drawn with light -->
+  <a href="boldin/light-00-every-round.webp"><img src="boldin/small/light-00-every-round.webp" width="4096" height="1347" alt="Every round of the Boldin charts, side by side" loading="lazy"></a>
+  <a href="boldin/light-color-field.webp"><img src="boldin/small/light-color-field.webp" width="850" height="926" alt="Spending as a color field" loading="lazy"></a>
+  <a href="boldin/light-squares.webp"><img src="boldin/small/light-squares.webp" width="872" height="872" alt="Growth as nested squares" loading="lazy"></a>
+  <a href="boldin/light-01-panes.webp"><img src="boldin/small/light-01-panes.webp" width="1080" height="1350" alt="Chart drawn with light: panes" loading="lazy"></a>
+  <a href="boldin/light-02-pane-per-year.webp"><img src="boldin/small/light-02-pane-per-year.webp" width="1080" height="1350" alt="Chart drawn with light: pane per year" loading="lazy"></a>
+  <a href="boldin/light-03-panes-night.webp"><img src="boldin/small/light-03-panes-night.webp" width="1080" height="1350" alt="Chart drawn with light: panes night" loading="lazy"></a>
+  <a href="boldin/light-04-panes-paper.webp"><img src="boldin/small/light-04-panes-paper.webp" width="1080" height="1350" alt="Chart drawn with light: panes paper" loading="lazy"></a>
+  <a href="boldin/light-05-window-dusk.webp"><img src="boldin/small/light-05-window-dusk.webp" width="1080" height="1350" alt="Chart drawn with light: window dusk" loading="lazy"></a>
+  <a href="boldin/light-06-two-windows.webp"><img src="boldin/small/light-06-two-windows.webp" width="1080" height="1350" alt="Chart drawn with light: two windows" loading="lazy"></a>
+  <a href="boldin/light-07-window-night.webp"><img src="boldin/small/light-07-window-night.webp" width="1080" height="1350" alt="Chart drawn with light: window night" loading="lazy"></a>
+  <a href="boldin/light-08-window-ink.webp"><img src="boldin/small/light-08-window-ink.webp" width="1080" height="1350" alt="Chart drawn with light: window ink" loading="lazy"></a>
+  <a href="boldin/light-09-ganzfeld-dawn.webp"><img src="boldin/small/light-09-ganzfeld-dawn.webp" width="1080" height="1350" alt="Chart drawn with light: ganzfeld dawn" loading="lazy"></a>
+  <a href="boldin/light-10-ganzfeld-green.webp"><img src="boldin/small/light-10-ganzfeld-green.webp" width="1080" height="1350" alt="Chart drawn with light: ganzfeld green" loading="lazy"></a>
+  <a href="boldin/light-11-ganzfeld-lilac.webp"><img src="boldin/small/light-11-ganzfeld-lilac.webp" width="1080" height="1350" alt="Chart drawn with light: ganzfeld lilac" loading="lazy"></a>
+  <a href="boldin/light-12-ganzfeld-dusk.webp"><img src="boldin/small/light-12-ganzfeld-dusk.webp" width="1080" height="1350" alt="Chart drawn with light: ganzfeld dusk" loading="lazy"></a>
+  <a href="boldin/light-13-paper-green.webp"><img src="boldin/small/light-13-paper-green.webp" width="1080" height="1350" alt="Chart drawn with light: paper green" loading="lazy"></a>
+  <a href="boldin/light-14-paper-two-inks.webp"><img src="boldin/small/light-14-paper-two-inks.webp" width="1080" height="1350" alt="Chart drawn with light: paper two inks" loading="lazy"></a>
+  <a href="boldin/light-15-paper-before-after.webp"><img src="boldin/small/light-15-paper-before-after.webp" width="1080" height="1350" alt="Chart drawn with light: paper before after" loading="lazy"></a>
+  <a href="boldin/light-16-paper-zones.webp"><img src="boldin/small/light-16-paper-zones.webp" width="1080" height="1350" alt="Chart drawn with light: paper zones" loading="lazy"></a>
+  <a href="boldin/light-17-reflection-dawn.webp"><img src="boldin/small/light-17-reflection-dawn.webp" width="1080" height="1350" alt="Chart drawn with light: reflection dawn" loading="lazy"></a>
+  <a href="boldin/light-18-reflection-ink.webp"><img src="boldin/small/light-18-reflection-ink.webp" width="1080" height="1350" alt="Chart drawn with light: reflection ink" loading="lazy"></a>
+  <a href="boldin/light-19-reflection-glow.webp"><img src="boldin/small/light-19-reflection-glow.webp" width="1080" height="1350" alt="Chart drawn with light: reflection glow" loading="lazy"></a>
+  <a href="boldin/light-20-reflection-night.webp"><img src="boldin/small/light-20-reflection-night.webp" width="1080" height="1350" alt="Chart drawn with light: reflection night" loading="lazy"></a>
+  <!-- Videos -->
+  <a href="boldin/video-photobooth.mp4"><video src="boldin/video-photobooth.mp4" poster="boldin/video-photobooth.jpg" width="720" height="900" aria-label="Photo booth portraits on a green page" autoplay muted loop playsinline></video></a>
+</main>
+
+<dialog id="view" aria-label="Boldin">
+  <button class="back" type="button">Back</button>
+  <div id="big"></div>
+</dialog>
+
+<script>
+const view = document.getElementById('view'), big = document.getElementById('big');
+const links = [...document.querySelectorAll('main a')], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const nameOf = (a) => a.getAttribute('href').split('/').pop().replace(/\.\w+$/, '');
+let now = -1, pushed = false;
+
+if (calm) document.querySelectorAll('main video').forEach((v) => { v.autoplay = false; v.pause(); });
+
+/* Put piece i on the big page, or clear it with -1 */
+function show(i) {
+  big.replaceChildren(); now = i; document.documentElement.classList.toggle('open', i >= 0);
+  if (i < 0) { if (view.open) view.close(); return; }
+  const small = links[i].firstElementChild, film = small.tagName === 'VIDEO', el = document.createElement(film ? 'video' : 'img');
+  big.style.setProperty('--w', small.getAttribute('width') || small.naturalWidth || small.videoWidth); big.style.setProperty('--h', small.getAttribute('height') || small.naturalHeight || small.videoHeight);
+  if (film) { Object.assign(el, { src: small.src, poster: small.poster, muted: true, loop: true, playsInline: true, controls: calm }); el.setAttribute('aria-label', small.getAttribute('aria-label')); if (!calm) { el.currentTime = small.currentTime; el.play().catch(() => {}); } }
+  else { el.alt = small.alt; el.src = small.complete && small.naturalWidth ? small.src : links[i].href; const full = new Image(); full.src = links[i].href; full.decode().then(() => { if (el.isConnected) el.src = full.src; }).catch(() => {}); }      // the small one first, so it opens at once
+  big.append(el); if (!view.open) view.showModal();
+}
+
+/* The same, growing out of its place in the grid and back into it */
+function go(i, plain) {
+  if (i === now) return; const from = now, tile = links[i < 0 ? from : i];
+  if (calm || plain || !document.startViewTransition || (from >= 0 && i >= 0)) return show(i);
+  const small = tile.firstElementChild, name = (el, on) => { if (el) el.style.viewTransitionName = on ? 'piece' : ''; };
+  if (i < 0) { name(big.firstElementChild, true); const r = tile.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) tile.scrollIntoView({ block: 'center' }); } else name(small, true);
+  const t = document.startViewTransition(() => { name(small, false); show(i); name(i < 0 ? small : big.firstElementChild, true); });
+  t.finished.finally(() => { name(small, false); name(big.firstElementChild, false); });
+}
+
+/* Each piece has its own address, so the browser's back button backs out too */
+const fromAddress = () => links.findIndex((a) => '#' + nameOf(a) === decodeURIComponent(location.hash));
+const open = (i) => { history.pushState(null, '', '#' + nameOf(links[i])); pushed = true; go(i); };
+const close = () => { if (pushed) history.back(); else { history.replaceState(null, '', location.pathname + location.search); go(-1); } };
+const step = (d) => { const i = (now + d + links.length) % links.length; history.replaceState(null, '', '#' + nameOf(links[i])); go(i); };
+
+links.forEach((a, i) => { a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); open(i); }); a.addEventListener('pointerenter', () => { if (a.firstElementChild.tagName === 'IMG') new Image().src = a.href; }, { once: true }); });
+view.addEventListener('click', close);                                       // click anywhere to go back to the grid
+view.addEventListener('cancel', (e) => { e.preventDefault(); close(); });      // so does Escape
+addEventListener('keydown', (e) => { if (now < 0) return; if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); });
+addEventListener('popstate', (e) => { const i = fromAddress(); if (i < 0) pushed = false; else if (now < 0) pushed = true; go(i, e.hasUAVisualTransition); });
+if (fromAddress() >= 0) show(fromAddress());
+</script>
+
+</body>
+</html>

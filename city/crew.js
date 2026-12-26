@@ -1,10 +1,10 @@
 // the painters: whatever gets wiped away, somebody turns up and rolls it back on
-import { who, Body, Thing, folk, seen, puff, blob, across, ground, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=22';
-import { Walker, feet, handTo, inHand, Smoke } from './life.js?v=22';
-import { lane } from './ring.js?v=22';
-import { NEAR, road, along as along_, cars, clear as roadClear, gapAhead } from './cars.js?v=22';
-import { at as ringAt, local, psi, wrap, gap as ringGap, kerb as ringKerb, STREETS } from './ring.js?v=22';
-import { path as footpath, near_free, walkable } from './nav.js?v=22';
+import { who, Body, Thing, folk, seen, puff, blob, across, ground, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=23';
+import { Walker, feet, handTo, inHand, Smoke } from './life.js?v=23';
+import { lane } from './ring.js?v=23';
+import { NEAR, road, along as along_, cars, clear as roadClear, gapAhead } from './cars.js?v=23';
+import { at as ringAt, local, psi, wrap, gap as ringGap, kerb as ringKerb, STREETS } from './ring.js?v=23';
+import { path as footpath, near_free, walkable } from './nav.js?v=23';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1)), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], damp = (k, dt) => 1 - Math.exp(-k * dt);
 let C, G, M, FZ, FW, MW, now = 0;
 const MEN = ['construction_male_04', 'construction_male_05', 'construction_male_03', 'construction_male_02', 'wood_male_01', 'gardener_male_01'], SMOKER = 'gardener_male_01';
@@ -41,8 +41,9 @@ const CORNERS = () => CORN.length ? CORN : (CORN = [[23.5, -13.4], ...STREETS.fl
 function wings(x, z) {
   const o = [], s0 = local(x, z)[0]; for (const [cx, cz] of CORNERS()) { const [s, d] = local(cx, cz); o.push({ x: cx, z: cz, d: Math.abs(ringGap(s0, s)) + 14, hid: true, out: [cx, cz] }); }
   for (const k of [-1, 1]) { let n = 0, s = s0; while (n++ < 90) { s += k * .6; const p = ringAt(s, lane(s)); if (n > 5 && !seen([p[0], 1, p[1]], 1.0)) break; } const p = ringAt(s, lane(s)), q = ringAt(s + k * 1.8, lane(s + k * 1.8)); o.push({ x: p[0], z: p[1], d: n * .6, hid: n < 90, out: q }); }
-  return o.sort((p, q) => p.d + (p.hid ? 0 : 99) - q.d - (q.hid ? 0 : 99));
+  for (const p of o) for (const u of USED) if (now - u.t < 5 && Math.hypot(u.x - p.x, u.z - p.z) < 1.5) p.d += 9; return o.sort((p, q) => p.d + (p.hid ? 0 : 99) - q.d - (q.hid ? 0 : 99));
 }
+const USED = []; function* appear(P, w, at) { P.hide = true; P.x = w.x; P.z = w.z; let t = 0; const taken = () => USED.some(u => now - u.t < 2.2 && Math.hypot(u.x - w.x, u.z - w.z) < 1.5) || feet.some(f => f !== P && !f.ghost && f.B !== P.B && Math.hypot(f.x - w.x, f.z - w.z) < .7); while (taken() && t < 14) t += yield; USED.push({ x: w.x, z: w.z, t: now }); if (USED.length > 12) USED.shift(); P.hide = false; enter(P, w, at); }      // one after the other round the corner
 const away = P => { const e = wings(P.x, P.z); return e[Math.random() < .75 ? 0 : 1]; };
 // does this wall look at the round road? Then a van can pull up in front of it, unless a street comes in right there
 const byRoad = (g, x) => { const p = toW(g, [x, 0, 0]), [s, d] = local(p[0], p[2]), N = out(g), a = psi(s); return Math.abs(d) < 5 && N[0] * Math.sin(a) + N[2] * Math.cos(a) > .8 && !isFloor(g); }, mouth = s => STREETS.some(S => Math.abs(ringGap(S.s, s)) < S.w / 2 + 5) || Math.abs(ringGap(36.4, s)) < 4;
@@ -61,7 +62,7 @@ class Painter {
     if (mv >= 0) { const q = this.f[mv]; q.t = Math.min(1, q.t + dt / q.T); const k = ease(q.t); q.p = lerp(q.from, q.to, k); q.p[1] += Math.sin(k * PI) * .065; q.a = q.a0 + near(q.a0, q.a1) * k; }
   }
   // the body follows its spot, never faster than somebody can step
-  drift(dt, x, z, a) { const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz), f = this.f, lag = f[0] && f[1] && this.legK > .5 ? ((f[0].p[0] + f[1].p[0]) / 2 - this.x) * dx + ((f[0].p[2] + f[1].p[2]) / 2 - this.z) * dz : 0, hold = clamp(1.35 + Math.min(0, lag / (d || 1)) * 3.4, .12, 1), v = Math.min(d, Math.min(1.05, .25 + d * 2.6) * hold * dt); if (d > 1e-4) { this.x += dx / d * v; this.z += dz / d * v; } { const k = damp(9, dt), o = this.dv || [0, 0]; this.dv = dt > 1e-5 && d > 1e-4 ? [mix(o[0], dx / d * v / dt, k), mix(o[1], dz / d * v / dt, k)] : [o[0] * (1 - k), o[1] * (1 - k)]; } this.av = mix(this.av || 0, clamp(near(this.a, a) * 4.2, -3.3, 3.3), damp(11, dt)); this.a += this.av * dt; this.y = mix(this.y, this.floor(this.x, this.z), damp(8, dt)); }
+  drift(dt, x, z, a) { if (!this.deck && !this.enter0 && this.y < 1.4) for (const o of feet) { if (o === this || o.ghost || o.B === this.B || o.wide > .8) continue; const ux = x - o.x, uz = z - o.z, e = Math.hypot(ux, uz); if (e < .62) { const v = e < .05 ? [Math.cos(this.k_ ||= rnd(6)), Math.sin(this.k_)] : [ux / e, uz / e], X = o.x + v[0] * .62, Z = o.z + v[1] * .62; if (walkable(X, Z)) { x = X; z = Z; } } } const dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz), f = this.f, lag = f[0] && f[1] && this.legK > .5 ? ((f[0].p[0] + f[1].p[0]) / 2 - this.x) * dx + ((f[0].p[2] + f[1].p[2]) / 2 - this.z) * dz : 0, hold = clamp(1.35 + Math.min(0, lag / (d || 1)) * 3.4, .12, 1), v = Math.min(d, Math.min(1.05, .25 + d * 2.6) * hold * dt); if (d > 1e-4) { this.x += dx / d * v; this.z += dz / d * v; } { const k = damp(9, dt), o = this.dv || [0, 0]; this.dv = dt > 1e-5 && d > 1e-4 ? [mix(o[0], dx / d * v / dt, k), mix(o[1], dz / d * v / dt, k)] : [o[0] * (1 - k), o[1] * (1 - k)]; } this.av = mix(this.av || 0, clamp(near(this.a, a) * 4.2, -3.3, 3.3), damp(11, dt)); this.a += this.av * dt; this.y = mix(this.y, this.floor(this.x, this.z), damp(8, dt)); }
   body(dt, { bend = 0, twist = 0, roll = 0 } = {}) {
     const B = this.B; this.lean = mix(this.lean, bend, damp(6, dt)); this.tw = mix(this.tw || 0, twist, damp(6, dt)); { const n = [this.x, this.y, this.z], o = this.bp; if (o && len(sub(n, o)) > .045 + dt * 2.2 && len(sub(n, o)) < .8 && !this.hide) this.bo = sum(sub(o, n), this.bo || [0, 0, 0]); this.bp = n; if (this.bo) { this.bo = this.bo.map(v => v * (1 - damp(7, dt))); if (len(this.bo) < .002) this.bo = null; } B.p = this.bo ? sum(n, this.bo) : n; } B.rot = yaw(this.a); B.lift = -this.duck; B.time(dt); const r = facing(B, [1, 0, 0]); B.bend = qm(qa(0, 1, 0, this.tw), qa(...r, this.lean)); B.sample().fk();
   }
@@ -93,12 +94,13 @@ class Painter {
     for (const s of [0, 1]) { const b = s ? 50 : 27, m = run('foot' + s, B.at(b), B.turn(b)); if (m) { const pl = sum(sub(B.at(b - 1), lerp(B.at(b - 2), B.at(b), .5)), facing(B), .08); B.leg(s, m[0], pl, m[1]); } }
   }
   end(dt, t) {
+    this.ghost = !!this.hide || this.y > .7 && !!(this.deck || this.enter0) || this.y > 1.4;
     const B = this.B, on = seen(sum(B.p, [0, 1, 0]), 2.6); if (on && !this.hide) this.settle(dt); else this.S = null; B.light(); if (this.smoke) { const q = B.turn(5), fw = qv(q, B.w.fwd), up = qv(q, B.w.up), m = sum(sum(B.mouth(), fw, -.012), cross(up, fw), -.012), ax = nor(sum(sum(fw, up, -.28), cross(up, fw), -.25)); this.smoke.set(m, between([0, 1, 0], ax)); this.puffT -= dt; const tip = sum(m, ax, .08); if (on && Math.random() < dt * 6) puff(tip, { v: [rnd(-.02, .02), .15, 0], s: .006, grow: .04, life: 1.8, k: .17, c: .78 }); if (this.puffT < .9 && on && Math.random() < dt * 22) puff(sum(m, fw, .02), { v: [fw[0] * .45, .03 + rnd(.05), fw[2] * .45], s: .015, grow: .12, life: 2.2, k: .17, c: .76, drag: 1.1 }); if (this.puffT < 0) this.puffT = rnd(4, 8); }
     const vis = on && !this.hide; for (const o of this.things) { o.as(B); o.show(vis && !o.hid); } B.show(vis); if (vis) B.skin(); if (this.hide) return; if (this.shadowAt !== null) { const g = this.shadowAt ?? this.y; blob(this.x, g + .012, this.z, this.a, .42, .44, .5 * B.F[1]); if (this.pailAt && !this.pailAt.up) blob(this.pailAt.p[0], this.pailAt.p[1] + .013, this.pailAt.p[2], 0, .22, .22, .55); }
   }
-  gone() { this.B.gone(); this.things.forEach(o => o.gone()); }
+  gone() { const i = feet.indexOf(this); if (i >= 0) feet.splice(i, 1); this.B.gone(); this.things.forEach(o => o.gone()); }
 }
-async function hire(o) { const used = crews.flatMap(c => c.men || []).map(p => p.B.w.n), free = MEN.filter(n => !used.includes(n)), n = any(free.length ? free : MEN); return new Painter(new Body(await who(n)), o); }
+async function hire(o) { const used = crews.flatMap(c => c.men || []).map(p => p.B.w.n), free = MEN.filter(n => !used.includes(n)), n = any(free.length ? free : MEN); const P = new Painter(new Body(await who(n)), o); P.ghost = true; feet.push(P); return P; }
 
 // ---------------------------------------------------------------- rolling. The same hands on the street, on the scaffold and on the hanging stage
 const SW = .31;
@@ -143,8 +145,8 @@ const enter = (P, w, at) => { P.x = w.x; P.z = w.z; P.y = ground(w.x, w.z); P.a 
 // ---- the ground: he walks along behind the roller and pushes it over the stones, the asphalt, the steps. On the road he puts out cones first and the cars wait
 function* onFloor(crew) {
   const site = crew.site, g = site.g, P = crew.men[0], up = [0, 1, 0]; const mid = () => { const w = toW(g, [(site.x0 + site.x1) / 2, (site.y0 + site.y1) / 2, 0]); return [w[0], w[2]]; };
-  const DIR = [0, 1].map(k => { const e = el(g), s = k ? -1 : 1; return [e[4] * s, e[6] * s]; }); let face = 0; const place = (x, y, z) => { const w = toW(g, [x, y, z]); let b = null, bs = 1e9; for (const k of [0, 1]) for (const o of [0, .30, -.30, .6, -.6]) { const f = DIR[k], c = Math.cos(o), n = Math.sin(o), a = [f[0] * c + f[1] * n, f[1] * c - f[0] * n], X = w[0] - a[0] * 1.12 + a[1] * -.12, Z = w[2] - a[1] * 1.12 - a[0] * -.12, v = walkable(X, Z); const q = (v ? 0 : 60) + Math.abs(o) * 3 + (k === face ? 0 : 1.6) + Math.hypot(X - P.x, Z - P.z) * .7; if (q < bs) { bs = q; b = [X, Z, Math.atan2(w[0] - X, w[2] - Z), k]; } } return b; };
-  const c0 = mid(), at0 = near_free(c0[0], c0[1], 5, true) || c0, w0 = wings(at0[0], at0[1])[0]; enter(P, w0, at0); crew.fadeIn = w0.hid ? 0 : 1;
+  const DIR = [0, 1].map(k => { const e = el(g), s = k ? -1 : 1; return [e[4] * s, e[6] * s]; }); let face = 0; const place = (x, y, z) => { const w = toW(g, [x, y, z]); let b = null, bs = 1e9; for (const k of [0, 1]) for (const o of [0, .30, -.30, .6, -.6]) { const f = DIR[k], c = Math.cos(o), n = Math.sin(o), a = [f[0] * c + f[1] * n, f[1] * c - f[0] * n], X = w[0] - a[0] * 1.12 + a[1] * -.12, Z = w[2] - a[1] * 1.12 - a[0] * -.12, v = walkable(X, Z); let nb = 0; for (const f of feet) if (f !== P && !f.ghost && f.B !== P.B && Math.hypot(f.x - X, f.z - Z) < .75) nb = 5; const q = nb + (v ? 0 : 60) + Math.abs(o) * 3 + (k === face ? 0 : 1.6) + Math.hypot(X - P.x, Z - P.z) * .7; if (q < bs) { bs = q; b = [X, Z, Math.atan2(w[0] - X, w[2] - Z), k]; } } return b; };
+  const c0 = mid(), at0 = near_free(c0[0], c0[1], 5, true) || c0, w0 = wings(at0[0], at0[1])[0]; yield* appear(P, w0, at0); crew.fadeIn = w0.hid ? 0 : 1;
   // cones and a gap in the traffic
   const wheels = () => { const B = []; for (let x = site.x0; x <= site.x1 + .01; x += Math.max(.5, (site.x1 - site.x0) / 3)) for (let y = site.y0; y <= site.y1 + .01; y += Math.max(.5, (site.y1 - site.y0) / 3)) { const w = toW(g, [x, y, 0]); if (ground(w[0], w[2]) < -.06) B.push([w[0], w[2]]); } return B; };
   const rd = wheels(); let bar = null; if (rd.length) { const c = rd.reduce((a, p) => [a[0] + p[0] / rd.length, a[1] + p[1] / rd.length], [0, 0]), R = Math.max(...rd.map(p => Math.hypot(p[0] - c[0], p[1] - c[1]))) + 1.0; bar = { own: 1, still: 1, L: 1, hw: .7, v: 0, dx: 0, dz: 0, cx: c[0], cz: c[1], D: [], cone: [] }; for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI, p = [c[0] + Math.sin(a) * R, c[1] + Math.cos(a) * R]; if (ground(...p) < -.06) bar.D.push(p); } bar.D.push(c); bar.R = R; }
@@ -163,7 +165,7 @@ function* onFloor(crew) {
 }
 function* onFoot(crew) {
   const site = crew.site, g = site.g, P = crew.men[0], [s0, at] = firstSpot(site), come = crew.come || 'walk';
-  if (come === 'bike') yield* rideIn(P, crew, at); else if (come === 'van') yield* driveIn(P, crew, at); else { const w = wings(at[0], at[1])[0]; enter(P, w, at); crew.fadeIn = w.hid ? 0 : 1; }
+  if (come === 'bike') yield* rideIn(P, crew, at); else if (come === 'van') yield* driveIn(P, crew, at); else { const w = wings(at[0], at[1])[0]; yield* appear(P, w, at); crew.fadeIn = w.hid ? 0 : 1; }
   yield* going(P, route([P.x, P.z], at)); yield* pail(P, true, g);
   for (let again = 0; again < 60; again++) { yield* rolling(P, site, { stand: footing(g), speed: 1.5 }); if (!patchLeft(site)) break; }
   crew.leaving = true; free(crew); yield* look(P, g, (site.x0 + site.x1) / 2, 1.9);
@@ -204,7 +206,7 @@ function* carryLadder(P, o, path, crew, until) {                            // u
 const tuck = P => { const B = P.B, h = B.at(0), a = sum(h, facing(B, [-.20, .10, -.10])), d = nor(facing(B, [-.10, 1, -.32])); hang(P); stick(P.pole, sum(a, d, -.62), sum(a, d, P.len - .62 - .21)); const x = nor(sum(facing(B, [1, 0, 0]), d, -dot(facing(B, [1, 0, 0]), d))); P.head.set(sum(a, d, P.len - .62), basis(x, d, cross(x, d))); };                      // the roller stuck in the belt
 function* onLadder(crew) {
   const site = crew.site, g = site.g, P = crew.men[0], N = out(g), X = along(g), o = new Thing(crew.lad.n); crew.extra = [o]; o.show(false); P.len = 1.2; const { x, y, zb, zt, len: LL } = crew.lad, base = toW(g, [x, 0, zb]); base[1] = ground(base[0], base[2]); const top = toW(g, [x, y, zt]), at = [base[0] + N[0] * .42, base[2] + N[2] * .42], ang = Math.atan2(zb - zt, y);
-  if (crew.come === 'van') yield* driveIn(P, crew, at, o); else { const w = wings(at[0], at[1])[0]; enter(P, w, at); crew.fadeIn = w.hid ? 0 : 1; } o.show(true); crew.show = o;
+  if (crew.come === 'van') yield* driveIn(P, crew, at, o); else { const w = wings(at[0], at[1])[0]; yield* appear(P, w, at); crew.fadeIn = w.hid ? 0 : 1; } o.show(true); crew.show = o;
   yield* carryLadder(P, o, route([P.x, P.z], at), crew); const X_ = [-X[0], 0, -X[2]], q0 = () => qm(P.B.rot, qa(1, 0, 0, -.05)); let from = null, fq = null;
   yield* wait(.5, dt => { P.drift(dt, at[0], at[1], inward(g)); P.step(dt); P.legK = Math.min(1, P.legK + dt * 4); P.body(dt, {}); P.legs(); from = upright(P, o); tuck(P); }); fq = q0(); const lq = basis(X_, nor(sub(top, base)), cross(X_, nor(sub(top, base))));
   yield* wait(1.35, (dt, t) => { const k = ease(clamp(t / 1.3, 0, 1)), p = lerp(from, base, clamp(k * 2, 0, 1)), q = qs(fq, lq, k); o.set(p, q); P.drift(dt, at[0] - N[0] * .12 * k, at[1] - N[2] * .12 * k, inward(g)); P.step(dt); P.body(dt, { bend: .05 * k }); P.legs(); const up = qv(q, [0, 1, 0]), r = qv(q, [1, 0, 0]), rr = dot(r, facing(P.B, [1, 0, 0])) > 0 ? 1 : -1; for (const s of [0, 1]) P.B.grip(s, sum(sum(p, up, s ? 1.70 : 1.14), r, .205 * rr * (s ? -1 : 1)), up, { away: facing(P.B, [s ? .3 : -.3, .1, 1]) }); tuck(P); P.B.look(top, .7 * k); });
@@ -338,10 +340,12 @@ const roomFor = (g, a, b) => !crews.some(c => c.span && bg(c.site.g) === bg(g) &
 let nth = 0; const LIFT = { busy: false }; const comes = w => { const xm = (w.x0 + w.x1) / 2, ok = byRoad(w.g, xm) && !tight(w.g, xm); if (C.only === 'van' || C.only === 'bike') return C.only; const k = ['walk', 'bike', 'van', 'bike'][nth++ % 4]; return !ok || (k !== 'walk' && (VAN.busy || LIFT.busy || crews.some(c => c.bike))) ? 'walk' : k; };
 const eye = () => C.U.uEye.value, tight = (g, x) => { const p = toW(g, [x, 0, 4.5]); return Math.hypot(eye().x - p[0], eye().z - p[2]) < 8; };       // you are standing right there: no lorry in front of your nose
 let turn_ = Math.floor(Math.random() * 3);
+// not more than three of them on one spot: the others come when there is room again
+const crowded = (g, x, y) => { const p = toW(g, [x, y, 0]); let n = 0; for (const c of crews) if ((c.kind === 'foot' || c.kind === 'floor' || c.kind === 'ladder') && !c.leaving) { const q = toW(c.site.g, [(c.site.x0 + c.site.x1) / 2, isFloor(c.site.g) ? (c.site.y0 + c.site.y1) / 2 : 0, 0]); if (Math.hypot(p[0] - q[0], p[2] - q[2]) < 4.2) n++; } return n > 2; };
 function plan(w) {
-  if (isFloor(w.g)) { const X = w.x1 - w.x0, Y = w.y1 - w.y0; if (Math.max(X, Y) > 5.5) { const k = Math.min(3, Math.ceil(Math.max(X, Y) / 4.5)); for (let i = 0; i < k; i++) if (crews.length <= MOST) { const q = X > Y ? { ...w, x0: w.x0 + X * i / k, x1: w.x0 + X * (i + 1) / k - .01 } : { ...w, y0: w.y0 + Y * i / k, y1: w.y0 + Y * (i + 1) / k - .01 }; send('floor', { g: w.g, x0: q.x0 - .13, x1: q.x1 + .13, y0: q.y0 - .13, y1: q.y1 + .13 }, onFloor); } return; } const s = { g: w.g, x0: w.x0 - .3, x1: w.x1 + .3, y0: w.y0 - .3, y1: w.y1 + .3 }; if (!join('floor', s, .8, 9)) send('floor', s, onFloor); return; }
+  if (isFloor(w.g)) { const X = w.x1 - w.x0, Y = w.y1 - w.y0; if (Math.max(X, Y) > 5.5) { const k = Math.min(3, Math.ceil(Math.max(X, Y) / 4.5)); for (let i = 0; i < k; i++) if (crews.length <= MOST) { const q = X > Y ? { ...w, x0: w.x0 + X * i / k, x1: w.x0 + X * (i + 1) / k - .01 } : { ...w, y0: w.y0 + Y * i / k, y1: w.y0 + Y * (i + 1) / k - .01 }; send('floor', { g: w.g, x0: q.x0 - .13, x1: q.x1 + .13, y0: q.y0 - .13, y1: q.y1 + .13 }, onFloor); } return; } const s = { g: w.g, x0: w.x0 - .3, x1: w.x1 + .3, y0: w.y0 - .3, y1: w.y1 + .3 }; if (!join('floor', s, .8, 9) && !crowded(s.g, (s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2)) send('floor', s, onFloor); return; }
   const pad = { g: w.g, x0: w.x0 - .4, x1: w.x1 + .4, y0: w.y0 - .3, y1: w.y1 + .3 }, low = 3.2, n = crews.length;
-  if (w.y0 < low - .4) { const s = { ...pad, y1: Math.min(pad.y1, low + .15) }; if (!join('foot', s, 1.3, 8)) send('foot', s, onFoot, 1, {}, { come: comes(w) }); if (w.y1 < low + .5) return; }
+  if (w.y0 < low - .4) { const s = { ...pad, y1: Math.min(pad.y1, low + .15) }; if (!join('foot', s, 1.3, 8) && !crowded(s.g, (s.x0 + s.x1) / 2, 0)) send('foot', s, onFoot, 1, {}, { come: comes(w) }); if (w.y1 < low + .5) return; }
   if (w.g === 6 && w.y0 < 14.3 && w.y1 < 14.6) return;                                       // the two on the scaffold do that
   const hi = { ...pad, y0: Math.max(pad.y0, low - .1) }, W = w.x1 - w.x0, xm = (hi.x0 + hi.x1) / 2, ym = (hi.y0 + hi.y1) / 2; if (n > MOST) return; for (const k of ['ladder', 'balcony', 'lift']) if (join(k, hi, .3, k === 'lift' ? 4.5 : 3.2)) return;
   const can = {}; // how he could get there

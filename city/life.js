@@ -1,7 +1,7 @@
 // the neighbours: in their rooms, on their balconies, at the wine bar, walking past
-import { who, Body, Thing, folk, seen, puff, blob, plant, ground, air, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=22';
-import { mend } from './nav.js?v=22';
-import { at, local, psi, lane, pave, inStreet, STREETS, frame, wrap, gap, L } from './ring.js?v=22';
+import { who, Body, Thing, folk, seen, puff, blob, plant, ground, air, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=23';
+import { mend } from './nav.js?v=23';
+import { at, local, psi, lane, pave, inStreet, STREETS, frame, wrap, gap, L } from './ring.js?v=23';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1));
 let C, H;
 export const dec = v => { v /= 255; return v * v * 2; };
@@ -211,7 +211,7 @@ export class Walker {                                                      // wa
   step(dt, free = true) {
     const B = this.B; if (this.wait(dt)) { B.p = [this.x, this.h, this.z]; B.rot = yaw(this.y); return; } if (!this.done) {
       let p = this.path[this.i]; const v = this.v * this.speed; while (p && this.i < this.path.length - 1 && Math.hypot(p[0] - this.x, p[1] - this.z) < .55) p = this.path[++this.i]; let ax = p[0] - this.x, az = p[1] - this.z, d = Math.hypot(ax, az); if (this.i === this.path.length - 1 && d < .10) this.done = true; else {
-        let want = Math.atan2(ax, az); if (free) { let push = 0; const s = Math.sin(this.y), c = Math.cos(this.y); for (const o of feet) { if (o === this || o.ghost) continue; const rx = o.x - this.x, rz = o.z - this.z, f = rx * s + rz * c, l = rx * c - rz * s, w = o.wide || .62; if (f > -.2 && f < 1.9 && Math.abs(l) < w + .15) push += (l > 0 ? -1 : 1) * (1 - Math.abs(l) / (w + .15)) * (1 - f / 2.1) * 1.25; } this.side = mix(this.side, clamp(push, -.9, .9), 1 - Math.exp(-dt * 5)); want += this.side; }
+        let want = Math.atan2(ax, az); if (free) { let push = 0; const s = Math.sin(this.y), c = Math.cos(this.y); for (const o of feet) { if (o === this || o.ghost || o.B === this.B) continue; const rx = o.x - this.x, rz = o.z - this.z, f = rx * s + rz * c, l = rx * c - rz * s, w = o.wide || .62; if (f > -.2 && f < 1.9 && Math.abs(l) < w + .15) push += (l > 0 ? -1 : 1) * (1 - Math.abs(l) / (w + .15)) * (1 - f / 2.1) * 1.25; } this.side = mix(this.side, clamp(push, -.9, .9), 1 - Math.exp(-dt * 5)); want += this.side; }
         this.y += clamp(near(this.y, want), -1, 1) * Math.min(1, dt * 5.5); const e = Math.abs(near(this.y, want)) > 1.2 ? .35 : 1, sp = v * e; this.x += Math.sin(this.y) * sp * dt; this.z += Math.cos(this.y) * sp * dt; if (B.a) B.a.rate = this.speed * e; } }
     this.h = mix(this.h, this.deck ? this.deck(this.x, this.z) : ground(this.x, this.z), 1 - Math.exp(-dt * 9)); B.p = [this.x, this.h, this.z]; B.rot = yaw(this.y);
   }
@@ -219,6 +219,7 @@ export class Walker {                                                      // wa
     let w = false; if (!this.done) { const q = inStreet(this.x, this.z), p = this.path[this.i]; if (q && p) { const [S, u, v] = q; if (v > -1.2 && v < 2.6 && S.lock && !S.lock.gone_ && S.lock.free) { const e = S.from(p[0], p[1])[0]; w = (u > .5 && u < 1.42 && e > u + .3) || (u < S.w - .5 && u > S.w - 1.42 && e < u - .3); } } }
     if (!w && !this.done && this.h > -.06) { const sx = Math.sin(this.y), sz = Math.cos(this.y); if (ground(this.x + sx * .55, this.z + sz * .55) < -.06) for (const c of C.cars || []) { if (c.cx === undefined || c.v < .25 || c.gone_) continue; const X = this.x + sx * 1.6 - c.cx, Z = this.z + sz * 1.6 - c.cz, f = X * c.dx + Z * c.dz, l = Math.abs(X * c.dz - Z * c.dx); if (f > -c.L / 2 - .4 && f < c.L / 2 + 1.5 + c.v * 2.2 && l < 2.4) { w = true; break; } } }           // look before stepping off the kerb
     if (!w && !this.done && this.h < -.05 && (this.stood || 0) < 3) { const X = this.x + Math.sin(this.y) * .75, Z = this.z + Math.cos(this.y) * .75; for (const c of C.cars || []) if (c.D && !c.still && Math.abs(c.cx - X) < 5 && Math.abs(c.cz - Z) < 5) for (const q of c.D) if (Math.hypot(q[0] - X, q[1] - Z) < (c.hw || .8) + .35) { w = true; this.stood = (this.stood || 0) + dt; break; } } if (this.h > -.05) this.stood = 0;
+    this.real = w; if (!w && !this.done) { const sx = Math.sin(this.y), sz = Math.cos(this.y); for (const o of feet) if (o.real && o !== this && Math.sin(o.y) * sx + Math.cos(o.y) * sz > .2) { const X = o.x - this.x, Z = o.z - this.z, f = X * sx + Z * sz; if (f > .05 && f < .85 && Math.abs(X * sz - Z * sx) < .42) { w = true; break; } } }        // somebody is waiting in front of you
     this.hold_ = w ? .7 : Math.max(0, (this.hold_ || 0) - dt); if (!w && this.held && this.hold_ > 0) w = true;
     if (w && !this.held) { this.held = true; this.B.play(this.B.w.fem ? 'f_idle_neutral_01' : 'm_idle_neutral_01', { fade: .35 }); } else if (!w && this.held) { this.held = false; this.B.play(this.clip, { fade: .35 }); } return w;
   }
@@ -228,7 +229,8 @@ export const moveOf = (B, n) => { const c = C.people.moves[n]; return c.st * B.w
 const EDGE = 1.6;
 // ---- ways through the town: out of one street, along the pavement, into another; or through the park; or round and round on the inside of the circle
 const LITTLE = { s: 36.2, pts: [[23.5, -13.5], [23.5, -3], [23.55, .9]] }, mouth = (S, right) => { const u = right ? S.w - .68 : .68, h = right ? S.w + 5.5 : -5.5; return [S.to(h, -21.6), S.to(u, -21.4), S.to(u, -14.4), S.to(u, -7), S.to(u, -1)]; };
-const door = () => { const n = Math.floor(rnd(9)); if (n === 8) return LITTLE; const S = STREETS[n >> 1], r = n & 1; return { S, r, s: S.s + (r ? S.w / 2 : -S.w / 2), pts: mouth(S, r) }; };
+let last = []; const door = () => { for (let k = 0; k < 6; k++) { const d = door_(), q = d.pts[0]; if (!last.some(p => p === q[0]) && !feet.some(f => Math.hypot(f.x - q[0], f.z - q[1]) < 2)) { last.push(q[0]); if (last.length > 5) last.shift(); return d; } } return door_(); };
+const door_ = () => { const n = Math.floor(rnd(9)); if (n === 8) return LITTLE; const S = STREETS[n >> 1], r = n & 1; return { S, r, s: S.s + (r ? S.w / 2 : -S.w / 2), pts: mouth(S, r) }; };
 function ways() {
   const q = Math.random(); if (q < .16) { const F = frame('PARK'), g0 = any([5.3, 15.1, 24.9]), g1 = any([5.3, 15.1, 24.9]), p = [], a0 = Math.atan2(g0 - 15.1, 6), turns = rnd(3.2, 6.5) * (Math.random() < .5 ? 1 : -1), A = door(), B = door(); for (let i = 0; i <= 18; i++) { const a = a0 + turns * i / 18; p.push(F.to(15.1 + Math.sin(a) * 3.55, -7.4 + Math.cos(a) * 3.55)); } const sA = F.s + g0, sB = F.s + g1; return [...A.pts, ...pave(A.s, A.s + gap(A.s, sA)), F.to(g0, .3), F.to(g0, -1.2), F.to(mix(g0, 15.1, .55), -3.2), ...p, F.to(mix(g1, 15.1, .55), -3.2), F.to(g1, -1.2), F.to(g1, .3), ...pave(sB, sB + gap(sB, B.s)), ...[...B.pts].reverse()]; }
   const A = door(); let B = door(), n = 0; while ((B === A || Math.abs(gap(A.s, B.s)) < 12) && n++ < 20) B = door(); let d = gap(A.s, B.s); if (Math.random() < .25) d -= Math.sign(d) * L; return [...A.pts, ...pave(A.s, A.s + d, d > 0 ? .20 : -.16), ...[...B.pts].reverse()];
@@ -262,8 +264,8 @@ function washing(marks) {
   if (!I.length) return; const q = new T.BufferGeometry(); for (const [k, s] of [['p', 3], ['r', 3], ['c', 3], ['e', 3], ['u', 4]]) q.setAttribute(k, new T.BufferAttribute(new Float32Array(A[k]), s)); q.setIndex(new T.BufferAttribute(new Uint32Array(I), 1)); const o = new T.Mesh(q, C.mat(C.GL.clothV, C.GL.clothF, { side: T.DoubleSide })); o.frustumCulled = false; o.matrixAutoUpdate = false; C.scene.add(o);
 }
 export async function start(c) {
-  C = c; H = c.H; C.people.moves = C.people.moves || (await import('./people.js?v=22')).moves(); import('./scenes.js?v=22').then(m => m.start(c)).catch(e => console.error('scenes', e));
-  C = c; H = c.H; const marks = H.marks; const got = f => f.catch(e => console.error('life', e)); C.people.moves = C.people.moves || (await import('./people.js?v=22')).moves();
+  C = c; H = c.H; C.people.moves = C.people.moves || (await import('./people.js?v=23')).moves(); import('./scenes.js?v=23').then(m => m.start(c)).catch(e => console.error('scenes', e));
+  C = c; H = c.H; const marks = H.marks; const got = f => f.catch(e => console.error('life', e)); C.people.moves = C.people.moves || (await import('./people.js?v=23')).moves();
   await Promise.all([...marks.filter(m => m.n.startsWith('who:')).map(m => got(home(m))), ...marks.filter(m => m.n === 'table').map(m => got(table(m))), got(waiter()), ...[.35, .6, .15, .5, .3, .45, .7, .2, .55, .4].map(q => got(stroll(q))), got(stroll(.1, 40)), got(stroll(.6, -120)), got(stroll(.3, 200)),
     got(pair('male_adult_07', 'female_adult_15', [6.98, 1.08], [6.14, .96])), got(party(marks.find(m => m.n === 'party'))), got(bed(marks.find(m => m.n === 'bed'), marks.find(m => m.n === 'who:bed')))]);
   washing(marks); folk.push(traffic); const sm = marks.filter(m => m.n === 'smoke'), st = marks.filter(m => m.n === 'steam'), br = marks.find(m => m.n === 'barber'); folk.push((dt, t) => { for (const [i, m] of sm.entries()) if (Math.random() < dt * 3.2 && Math.sin(t * .1 + i * 1.7) > -.6) puff([m.m[0] + rnd(-.05, .05), m.m[1], m.m[2]], { v: [.05, .5, 0], s: .10, grow: .42, life: 5.5, k: .13, c: .62, drag: .25 }); for (const m of st) if (Math.random() < dt * 5) puff([m.m[0], m.m[1], m.m[2]], { v: [0, .3, .2], s: .05, grow: .2, life: 2, k: .12, c: .9 }); });

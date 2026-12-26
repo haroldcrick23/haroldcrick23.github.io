@@ -67,7 +67,7 @@ S.tick = (dt) => {
     if (c.bike && c.bike.v > .15) roll(c.bike, 'city-bike', [c.bike.x, .4, c.bike.z], .16 * TRAFFIC * smooth(.1, 1.5, c.bike.v), .8 + .05 * c.bike.v, dt);
     if (c.arm && c.arm.c && c.arm.c.p) { const q = c.arm.c.p, o = c.arm_; if (o && V && !V.moving) { const s = hypot(q[0] - o[0], q[1] - o[1], q[2] - o[2]) / max(dt, .004); c.go_ = mix(c.go_ || 0, clamp(s / .9), min(1, dt * 6)); if (c.go_ > .02) { const [pan, near, d] = place(q); if (!up || near * c.go_ > up[1] * up[3]) up = [pan, near, d, c.go_]; } } c.arm_ = [q[0], q[1], q[2]]; }
     for (const P of c.men) {
-      const h = P.head && P.head.p; if (h && P.ro_) { const s = hypot(h[0] - P.ro_[0], h[1] - P.ro_[1], h[2] - P.ro_[2]) / max(dt, .004); P.rs_ = mix(P.rs_ || 0, P.r && P.u > .6 && !P.hide && s < 6 ? clamp(s / 1.4, 0, 1.2) : 0, min(1, dt * 12)); if (P.rs_ > .02) { const [pan, near, d] = place(h); if (!R || near * P.rs_ > R[1] * R[3]) R = [pan, near, d, P.rs_]; } } P.ro_ = h && [h[0], h[1], h[2]];
+      const h = P.head && P.head.p; if (h && P.ro_) { const s = hypot(h[0] - P.ro_[0], h[1] - P.ro_[1], h[2] - P.ro_[2]) / max(dt, .004); P.rs_ = mix(P.rs_ || 0, P.r && hypot(h[0] - P.r[0], h[1] - P.r[1], h[2] - P.r[2]) < .22 && !P.hide && s < 6 ? clamp(s / 1.4, 0, 1.2) : 0, min(1, dt * 12)); if (P.rs_ > .02) { const [pan, near, d] = place(h); if (!R || near * P.rs_ > R[1] * R[3]) R = [pan, near, d, P.rs_]; } } P.ro_ = h && [h[0], h[1], h[2]];
       if (P.hide || c.bike && c.bike.v > .1 || c.kind === 'lift' && P.y > .6 && c.go_ > .02) continue;
       const climbing = c.kind === 'ladder' && P.y > .25; feet(P.B, dt, (p) => climbing ? hit('rung', p, .34 * PAINTERS) : hit('step', p, (rope && P.y > .4 ? .55 : .34) * STEPS, { rate: rnd(.93, 1.05) }));
     }

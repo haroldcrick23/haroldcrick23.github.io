@@ -12,6 +12,10 @@
   .back:hover, .back:focus-visible { text-decoration: underline; }
   .mute { position: fixed; z-index: 2; top: 23px; right: 20px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-shadow: 0 0 2px white, 0 0 4px white, 0 0 7px white; }
   .mute:hover, .mute:focus-visible { text-decoration: underline; }
+  .loading { position: fixed; z-index: 1; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; pointer-events: none; transition: opacity .3s; }
+  .loading i { font-style: normal; } .loading i + i { animation: two 1.5s step-end infinite; } .loading i + i + i { animation-name: three; }
+  @keyframes two { 0% { opacity: 0; } 33.3%, 100% { opacity: 1; } } @keyframes three { 0% { opacity: 0; } 66.6%, 100% { opacity: 1; } }
+  #city[style*="opacity: 1"] ~ .loading { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; } .plain .loading { display: none; }
   .sorry { display: none; margin: 63px 20px; } .plain .sorry { display: block; }
 </style>
 </head>
@@ -20,6 +24,7 @@
   <a class="back" href="index.html">Back</a>
   <button class="mute" type="button">Mute</button>
   <canvas id="city" role="img" aria-label="A round street of worn, patched-up buildings covered in graffiti and old posters, seen from the middle of the circle. All the way round there is something going on: a corner shop, a wine bar, a house party, a cafe with cyclists drinking espresso outside, a bicycle workshop, a laundromat, a record shop, a bakery, a cinema, a little park with a fountain, a noodle bar, an arcade, a fishmonger, a boxing gym, and four streets where cars, scooters and bicycles come and go. Wipe a part of it away and painters in white come to paint it back."></canvas>
+  <p class="loading" role="status">loading<i>.</i><i>.</i><i>.</i></p>
   <p class="sorry">This page needs graphics that this browser has turned off.</p>
 
   <!-- The numbers to play with are at the top of city/city.js -->

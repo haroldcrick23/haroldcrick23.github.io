@@ -28,7 +28,7 @@ const FEET = new WeakMap(); let landed = 0;
 const feet = (B, dt, how) => { if (!B || !B.on || !B.gp) return; let m = FEET.get(B); if (!m) FEET.set(B, m = [0, 1].map(() => ({ p: null, v: 0, up: 0, t: 0 }))); for (const s of [0, 1]) { const q = m[s], p = B.at(s ? 50 : 27); if (q.p) { const v = hypot(p[0] - q.p[0], p[1] - q.p[1], p[2] - q.p[2]) / max(dt, .004); if (v < 30) q.v = mix(q.v, v, .6); q.t += dt; if (q.v > 1.0) q.up = 1; else if (q.up && q.v < .42 && q.t > .2) { q.up = 0; q.t = 0; how(p, s); } } q.p = p; } };
 
 /* ---- things that go on and on ---- */
-let beds = null, open = 0, chirp = 2, clink = 3, flap = 5, cheer = 14, creak = 0, brick = 0, wiping = 0, wipeV = 0, wx = 0, wy = 0, mark = null, loaded = false, spots = null, more = {}, sang = 0, hiss = 6, ring = 12;
+let beds = null, open = 0, chirp = 2, clink = 3, flap = 5, cheer = 14, creak = 0, wiping = 0, wipeV = 0, wx = 0, wy = 0, mark = null, loaded = false, spots = null, more = {}, sang = 0, hiss = 6, ring = 12;
 const wheels = new Map(), KIND = { car0: ['city-car', .50, 1.06], car1: ['city-car', .52, 1.0], car2: ['city-car', .55, .93], scoot: ['city-vespa', .34, 1], racer: ['city-bike', .15, 1] };
 const motor = (c, name) => { let w = wheels.get(c); if (!w) { w = { B: S.bed(name, { room: .25 }), d: null, r: 1, k: rnd(.96, 1.04) }; wheels.set(c, w); } return w; };
 const roll = (c, name, p, gain, rate, dt) => { const w = motor(c, name), [pan, near, d] = place(p), u = w.d === null ? 0 : clamp((d - w.d) / max(dt, .004), -14, 14); w.d = d; w.r = mix(w.r, 1 - u / 150, min(1, dt * 5)); w.seen = true; w.B.set(gain * near * open, rate * w.k * w.r, pan, dull(d), .05); };
@@ -41,8 +41,6 @@ S.tick = (dt) => {
   if (!beds) beds = { air: S.bed('city-air'), chat: S.bed('city-chat', { room: .3 }), music: S.bed('city-music', { room: .5, at: 0 }), crowd: S.bed('city-crowd', { room: .5 }), roll: S.bed('city-roll', { room: .3 }), rub: S.bed('city-rub', { room: .15 }), water: S.bed('city-water', { room: .3 }), van: S.bed('city-van', { room: .3 }), lift: S.bed('city-lift', { room: .3 }) };
   const g = C.grown, wide = C.far(C.now.z); open = smooth(6, 13, g);                                    // people and cars are only heard once they are there
 
-  /* the street puts itself together: brick after brick */
-  if (g > .8 && g < 13) { brick -= dt; if (brick < 0) { const busy = smooth(.8, 3, g) * (1 - smooth(8.5, 13, g)); brick = rnd(.05, .30) / max(.12, busy); const q = C.RING.at(C.now.s + rnd(-.6, .6) * wide, 1), [pan, , d] = place([q[0], rnd(.5, 3 + g), q[1]]); S.play('brick', { gain: rnd(.05, .17) * STREET * (.35 + busy), pan, low: rnd(2600, 7500), rate: rnd(.82, 1.12) }); } }
   beds.air.set(.30 * STREET * smooth(.4, 9, g), 1, 0, 9000, .3);
   if (g < 3) return;
 

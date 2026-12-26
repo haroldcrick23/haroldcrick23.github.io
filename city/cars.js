@@ -1,8 +1,8 @@
 // what drives by: small cars, scooters, people on racing bikes. They keep their distance and nobody drives through anybody
-import { who, Body, Thing, folk, near, seen, puff, blob, ground, yaw, qm, qc, qv, qa, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=23';
+import { who, Body, Thing, folk, near, seen, puff, blob, ground, yaw, qm, qc, qv, qa, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=24';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1)), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)];
 // ---------------------------------------------------------------- the road goes round in a circle, NEAR metres from the houses to the left, AWAY metres the other way. Four streets lead out of it
-import { at, local, psi, wrap, gap, L, STREETS } from './ring.js?v=23';
+import { at, local, psi, wrap, gap, L, STREETS } from './ring.js?v=24';
 export const NEAR = 7.95, AWAY = 10.75, ROADY = -.14, STEP = .5;
 export function road(go, d = NEAR) { const [x, z] = at(-go, d), a = psi(-go), dx = -Math.cos(a), dz = Math.sin(a); return { x, z, a: Math.atan2(dx, dz), dx, dz }; }       // go: metres along the lane next to the houses, to the left
 export const along = (x, z) => -local(x, z)[0];

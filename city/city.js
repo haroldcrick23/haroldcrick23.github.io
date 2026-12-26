@@ -6,9 +6,9 @@ const VIEW = 37;              // how wide the lens is, in degrees
 const CLOSEST = 4.5;          // how near you can go, in metres. The farthest is the middle of the circle
 const TURN = 0.95, UP = 0.42;         // how far you can walk round to the side, and look down from above
 import * as T from './three.js';
-import { GL } from './shaders.js?v=23';
-import * as RING from './ring.js?v=23';
-import * as NAV from './nav.js?v=23';
+import { GL } from './shaders.js?v=24';
+import * as RING from './ring.js?v=24';
+import * as NAV from './nav.js?v=24';
 
 const canvas = document.querySelector('#city'), sorry = () => document.body.classList.add('plain');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), PI = Math.PI;
@@ -54,7 +54,7 @@ function stack(n, s, one) {                                              // many
 }
 const TILES = 36, PROPS = 6, SMALL = phone, tiles = stack(TILES + PROPS, SMALL ? 512 : 1024), bumps = stack(TILES, 512, true);
 const two = i => String(i).padStart(2, '0');
-const [raw, light, wear, art, art2] = await Promise.all([unzip('city.bin?v=23'), picture('light.webp?v=23', false), picture('wear.webp?v=23', false), picture('pictures.webp?v=3', false), picture('pictures2.webp?v=23', false),
+const [raw, light, wear, art, art2] = await Promise.all([unzip('city.bin?v=24'), picture('light.webp?v=24', false), picture('wear.webp?v=24', false), picture('pictures.webp?v=3', false), picture('pictures2.webp?v=24', false),
   ...Array.from({ length: TILES + PROPS }, (_, i) => picture((SMALL ? 'small/' : 'tex/') + two(i) + '.webp?v=3').then(p => tiles.put(i, p))), ...Array.from({ length: TILES }, (_, i) => picture('tex/h' + two(i) + '.webp?v=3').then(p => bumps.put(i, p)))]);
 tiles.done(); bumps.done();
 const [H, D] = parts(raw), [MW, MH] = H.mask, G = {}; H.groups.forEach(g => { G[g.i] = g; g.m = new T.Matrix4().fromArray(g.M); g.inv = g.m.clone().invert(); });
@@ -202,4 +202,4 @@ function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; retu
   if (ready && !document.hidden) { if (dt > .0225) slow++; else if (dt < .0178) fast++; if (slow + fast > 90) { if (slow > 14 && ratio > 1.2) { ratio = Math.max(1.2, ratio - .2); again = true; try { sessionStorage.setItem('sharp', ratio); } catch {} } slow = fast = 0; } } }
 window.CITY = { RING, NAV, H, spot, far, every, live, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, get shut() { return shut; }, get spent() { return spent; }, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, get grown() { return ready ? 99 : grown; }, finish() { grown = 99; U.uIn.value = 99; ready = true; done(); send(); } };
 place(now); requestAnimationFrame(t => { tp = t; loop(t); });
-import('./people.js?v=23').then(m => m.start(window.CITY)).catch(e => console.error(e));
+import('./people.js?v=24').then(m => m.start(window.CITY)).catch(e => console.error(e));

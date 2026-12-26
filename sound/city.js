@@ -20,7 +20,7 @@ const dull = (d) => clamp(19000 / (1 + d / 16), 3200, 19000);                   
 const hit = (name, p, gain, o = {}) => { const [pan, near, d] = place(p); const g = gain * near * open; if (g < .004) return; S.play(name, { gain: g, pan, low: dull(d), ...o }); };
 
 /* ---- moments the painters tell us about ---- */
-const EAR = { ladder: .55, rattle: .40, clip: .40, throw: .55, ropeland: .50, dip: .55, pail: .50 }, TOWN = { pock: .42, punch: .40, flash: .34, train: 1.5, flap: .30 };
+const EAR = { ladder: .55, rattle: .40, clip: .40, throw: .55, ropeland: .50, dip: .55, pail: .50 }, TOWN = { pock: .32, punch: .27, flash: .34, train: 1.5, flap: .30 };
 const ear = (n, p, g = 1) => { if (!S.on || !M) return; if (TOWN[n]) return hit(n === 'flap' ? 'wings' : n, p, TOWN[n] * g * PLACES, n === 'punch' ? { low: 1500 } : {}); hit(n, p, (EAR[n] || .4) * g * PAINTERS); };
 
 /* ---- feet: a foot that was moving and now stands still has just landed ---- */
@@ -57,9 +57,9 @@ S.tick = (dt) => {
 
   /* the other half of the circle: every place has its own sound, loudest when you stand in front of it */
   if (!spots) { const m = (n) => { const q = C.H.marks.find((o) => o.n === n); return q ? (q.m.length > 3 ? [q.m[12], q.m[13], q.m[14]] : q.m) : null; }; spots = { dryer: m('who:folder'), jazz: m('who:trumpet'), games: m('who:player0'), fount: m('fountain'), mando: m('who:mandolin'), opera: m('who:opera'), bar: m('who:barista'), yard: m('pingpong') }; for (const n of ['dryer', 'jazz', 'games', 'fount', 'mando']) if (spots[n]) more[n] = S.bed('city-' + n, { room: .3 }); }
-  const by = (n, gain, low, r = 13) => { const p = spots[n]; if (!p || !more[n]) return; const [pan, near, d] = place(p); more[n].set(gain * PLACES * open * near * (1 / (1 + (max(0, d - 6) / r) ** 2)), 1, pan, min(low, dull(d)), .12); };
-  { const horn = C.horn_ = mix(C.horn_ || 0, (C.stars?.trumpet?.horn) || 0, min(1, dt * 1.4)); by('dryer', .62, 2400); by('jazz', .24 + .62 * horn, 9000, 17); by('games', .52, 5200); by('fount', .60, 9000, 17); by('mando', .66, 11000, 14); }
-  { const s = C.stars?.opera?.sing || 0; if (s > .3 && !sang && spots.opera) { sang = 1; const [, , d] = place(spots.opera); hit('sing', spots.opera, .62 * PLACES / (1 + (max(0, d - 6) / 15) ** 2)); } else if (s < .05) sang = 0; }
+  const by = (n, gain, low, r = 24) => { const p = spots[n]; if (!p || !more[n]) return; const [pan, near, d] = place(p); more[n].set(gain * PLACES * open * near * (1 / (1 + (max(0, d - 6) / r) ** 2)), 1, pan, min(low, dull(d)), .12); };
+  { const horn = C.horn_ = mix(C.horn_ || 0, (C.stars?.trumpet?.horn) || 0, min(1, dt * 1.4)); by('dryer', .48, 2400); by('jazz', .18 + .42 * horn, 9000, 28); by('games', .44, 5200); by('fount', .56, 9000, 26); by('mando', .52, 11000, 26); }
+  { const s = C.stars?.opera?.sing || 0; if (s > .3 && !sang && spots.opera) { sang = 1; const [, , d] = place(spots.opera); hit('sing', spots.opera, .40 * PLACES / (1 + (max(0, d - 6) / 24) ** 2)); } else if (s < .05) sang = 0; }
   hiss -= dt; if (hiss < 0) { hiss = rnd(9, 22); if (spots.bar) { const [, , d] = place(spots.bar); hit('steam', spots.bar, .26 * PLACES / (1 + (max(0, d - 6) / 11) ** 2), { low: 5200 }); } }
   ring -= dt; if (ring < 0) { ring = rnd(14, 40); const b = (C.cars || []).filter((c) => c.n === 'racer' && c.at && c.v > 3); if (b.length) { const c = any(b); hit('bell', [c.at[0], 1, c.at[1]], .20 * TRAFFIC); } }
 

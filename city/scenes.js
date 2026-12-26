@@ -1,7 +1,7 @@
 // what goes on in the new half of the circle: the riders and their espresso, the laundry, records, bread, the cinema, the park, noodles, pinball, a photographer, boxers, dancers, a train
-import { Body, Thing, who, folk, seen, puff, blob, ground, near, yaw, qm, qc, qv, qa, qs, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=23';
-import { Idle, Smoke, Steps, handTo, inHand, facing, flat, talk, SAY, lamp, wallAt, drop, feet, tip } from './life.js?v=23';
-import { frame, local, STREETS } from './ring.js?v=23';
+import { Body, Thing, who, folk, seen, puff, blob, ground, near, yaw, qm, qc, qv, qa, qs, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=24';
+import { Idle, Smoke, Steps, handTo, inHand, facing, flat, talk, SAY, lamp, wallAt, drop, feet, tip } from './life.js?v=24';
+import { frame, local, STREETS } from './ring.js?v=24';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1)), damp = (k, dt) => 1 - Math.exp(-k * dt);
 let C, H; const M_I = ['m_idle_neutral_01', 'm_idle_breathe_01', 'm_idle_neutral_02'], F_I = ['f_idle_neutral_01'], SIT_M = ['m_sit_table_idle_relaxed_01', 'm_sit_table_idle_neutral_01', 'm_sit_table_gestic_thoughtful', 'm_sit_table_idle_look_around', 'm_sit_table_gestic_shrug_01'], SIT_F = ['f_sit_table_idle_neutral_01', 'f_sit_table_idle_relaxed_01', 'f_sit_table_gestic_thoughtful', 'f_sit_table_idle_touch_hair'];
 const place = m => { const M = m.m; return { at: [M[12], M[13], M[14]], y: Math.atan2(M[8], M[10]) }; }, mark = n => H.marks.find(m => m.n === n), marks = n => H.marks.filter(m => m.n === n), UP = [0, 1, 0], ax = (B, v) => nor(facing(B, v));

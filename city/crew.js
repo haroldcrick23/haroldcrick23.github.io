@@ -1,6 +1,6 @@
 // the painters: whatever gets wiped away, somebody turns up and rolls it back on
-import { who, Body, Thing, folk, seen, puff, blob, ground, frontz, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=4';
-import { Walker, feet, handTo, inHand, Smoke } from './life.js?v=4';
+import { who, Body, Thing, folk, seen, puff, blob, ground, frontz, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=5';
+import { Walker, feet, handTo, inHand, Smoke } from './life.js?v=5';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1)), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], damp = (k, dt) => 1 - Math.exp(-k * dt);
 let C, G, M, FZ, FW, MW, now = 0;
 const MEN = ['construction_male_04', 'construction_male_05', 'construction_male_03', 'construction_male_02', 'wood_male_01', 'gardener_male_01'], SMOKER = 'gardener_male_01';
@@ -190,7 +190,7 @@ function* onStage(crew) {
   for (let turn = 0; turn < 40 && patchLeft(site); turn++) for (const x of stops()) {
     zs = Math.max(zs, outmost());    const here = { ...site, x0: x - 1.95, x1: x + 1.95 }; if (!patchLeft(here)) continue; let y = site.y1 - 2.35;
     while (true) { const yy = Math.max(site.y0 - .35, y), band = { ...here, y0: yy - .15, y1: yy + 2.55 }; if (patchLeft(band)) { yield* all([x, yy, zs], [1.0, 2.0, .8], .04); const subs = men.map((P, i) => ({ ...band, skip: null, x0: i ? x : band.x0, x1: i ? band.x1 : x }));
-        const stand = i => (a, b, c) => { const o = men[1 - i], ol = toL(g, [o.x, 0, o.z])[0]; let q = clamp(a + .10, x - 1.62, x + 1.62); if (i ? q < ol + .62 : q > ol - .62) q = i ? Math.min(x + 1.62, ol + .62) : Math.max(x - 1.62, ol - .62); const w = toW(g, [q, 0, zs + .04]); return [w[0], w[2]]; };
+        const stand = i => (a, b, c) => { const o = men[1 - i], ol = toL(g, [o.x, 0, o.z])[0]; let q = clamp(a + .10, x - 1.62, x + 1.62); if (i ? q < ol + .80 : q > ol - .80) q = i ? Math.min(x + 1.62, ol + .80) : Math.max(x - 1.62, ol - .80); const w = toW(g, [q, 0, zs + .04]); return [w[0], w[2]]; };
         const runs = men.map((P, i) => { const r = rolling(P, subs[i], { stand: stand(i), speed: 1.45, dip: 4 }); r.next(); return r; }), done = [false, false]; let idle = 0; while (!done[0] || !done[1]) { const dt = yield; move(dt, [x, yy, zs], [.9, 1.5, .6]); men.forEach((P, i) => { if (!done[i]) done[i] = runs[i].next(dt).done; if (done[i]) { const o = subs[1 - i]; if (!done[1 - i] && patchLeft(o) > 26) { subs[i] = { ...o, skip: null, x0: i ? (o.x0 + o.x1) / 2 : o.x0, x1: i ? o.x1 : (o.x0 + o.x1) / 2 }; if (i) o.x1 = subs[i].x0; else o.x0 = subs[i].x1; runs[i] = rolling(P, subs[i], { stand: stand(i), speed: 1.45, dip: 4 }); runs[i].next(); done[i] = false; } else rest(P, dt); } }); place(dt, now); } }
       if (yy <= site.y0 - .34) break; y -= 2.2; } }
   crew.leaving = true; free(crew); yield* all([p[0], yr + .45, zs], [.4, 1.7, .5], .06); yield* all([p[0], yr + .45, -2.0], [1, 1, 1.5], .10); yield* all([p[0], yr - 2.4, -2.4], [1, 1.6, 1], .2);

@@ -5,7 +5,7 @@ const VIEW = 34;              // how wide the lens is, in degrees
 const CLOSEST = 4.5, FARTHEST = 40;   // how near and how far you can go, in metres
 const TURN = 0.95, UP = 0.42;         // how far you can walk round to the side, and look down from above
 import * as T from './three.js';
-import { GL } from './shaders.js?v=2';
+import { GL } from './shaders.js?v=3';
 
 const canvas = document.querySelector('#city'), rubber = document.querySelector('.rubber'), sorry = () => document.body.classList.add('plain');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), PI = Math.PI;
@@ -42,8 +42,8 @@ function stack(n, s, one) {                                              // many
 }
 const TILES = 36, PROPS = 6, SMALL = phone, tiles = stack(TILES + PROPS, SMALL ? 512 : 1024), bumps = stack(TILES, 512, true);
 const two = i => String(i).padStart(2, '0');
-const [raw, light, wear, art, atlas] = await Promise.all([unzip('city.bin?v=1'), picture('light.webp?v=1', false), picture('wear.webp?v=1', false), picture('pictures.webp?v=1', false), get('atlas.json?v=1').then(r => r.json()),
-  ...Array.from({ length: TILES + PROPS }, (_, i) => picture((SMALL ? 'small/' : 'tex/') + two(i) + '.webp?v=1').then(p => tiles.put(i, p))), ...Array.from({ length: TILES }, (_, i) => picture('tex/h' + two(i) + '.webp?v=1').then(p => bumps.put(i, p)))]);
+const [raw, light, wear, art, atlas] = await Promise.all([unzip('city.bin?v=3'), picture('light.webp?v=3', false), picture('wear.webp?v=3', false), picture('pictures.webp?v=3', false), get('atlas.json?v=3').then(r => r.json()),
+  ...Array.from({ length: TILES + PROPS }, (_, i) => picture((SMALL ? 'small/' : 'tex/') + two(i) + '.webp?v=3').then(p => tiles.put(i, p))), ...Array.from({ length: TILES }, (_, i) => picture('tex/h' + two(i) + '.webp?v=3').then(p => bumps.put(i, p)))]);
 tiles.done(); bumps.done();
 const [H, D] = parts(raw), [MW, MH] = H.mask, G = {}; H.groups.forEach(g => { G[g.i] = g; g.m = new T.Matrix4().fromArray(g.M); g.inv = g.m.clone().invert(); });
 const NG = 32, gU = Array.from({ length: NG }, () => new T.Vector4()), gV = Array.from({ length: NG }, () => new T.Vector4());
@@ -178,4 +178,4 @@ function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; retu
   if (clock > 5 && !document.hidden) { if (dt > .0225) slow++; else if (dt < .0178) fast++; if (slow + fast > 90) { if (slow > 40 && ratio > 1.2) { ratio = Math.max(1.2, ratio - .2); size(); } slow = fast = 0; } } }
 window.CITY = { every, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, crumbs, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, finish() { for (const s of strokes) s.t0 = -9; paintIn(99); paintIn(99); ready = true; send(); } };
 place(now); requestAnimationFrame(t => { tp = t; loop(t); });
-import('./people.js?v=1').then(m => m.start(window.CITY)).catch(e => console.error(e));
+import('./people.js?v=3').then(m => m.start(window.CITY)).catch(e => console.error(e));

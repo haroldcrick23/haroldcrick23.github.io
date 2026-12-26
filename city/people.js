@@ -37,7 +37,7 @@ async function who(n) {
     let g = [0, 0, 0, 1], p = [0, 0, 0]; for (let e = 0; e < 3; e++) { const o = [...w.off.subarray((m + e) * 3, (m + e) * 3 + 3)]; p = sum(p, qv(g, o)); g = qm(g, FIST(w.fem, f0 + 6 + e)); } p = sum(p, qv(g, [w.L[m + 2], 0, 0])); const s = dot(sum(p, f, -L), nn) > 0 ? 1 : -1;
     return { f, u, n: nn, pn: [nn[0] * s, nn[1] * s, nn[2] * s], L, fr: qc(basis(f, u, nn)) }; });
   const hc = qc(rq(5)); w.fwd = qv(hc, [0, 0, 1]); w.up = qv(hc, [0, 1, 0]); w.mouth = qv(hc, w.hip < .9 ? [0, .045, .098] : [0, .050, .116]); w.ear = [qv(hc, [.075, .095, .012]), qv(hc, [-.075, .095, .012])];
-  w.pic = C.flat(await C.picture('who/' + n + '.webp?v=1'), { aniso: 4 }); return w;
+  w.pic = C.flat(await C.picture('who/' + n + '.webp?v=3'), { aniso: 4 }); return w;
 }
 const ready4 = s => new Float32Array(s);
 export class Body {
@@ -136,11 +136,11 @@ export function plant(B, root) { for (const s of [0, 1]) { const f = B.at(s ? 50
 
 export async function start(c) {
   C = c; ({ T, scene, casts, U, GL, H } = c); V1 = new T.Vector3(); V2 = new T.Vector3(); Q1 = new T.Quaternion(); VPM = new T.Matrix4();
-  const [a, b, d] = await Promise.all([C.unzip('people.bin?v=1'), C.unzip('moves.bin?v=1'), C.unzip('things.bin?v=1')]); [PH, PD] = C.parts(a); [MH, MD] = C.parts(b); [TH, TD] = C.parts(d); PAR = PH.par; BODY = MH.body; FING = MH.fing;
+  const [a, b, d] = await Promise.all([C.unzip('people.bin?v=3'), C.unzip('moves.bin?v=3'), C.unzip('things.bin?v=3')]); [PH, PD] = C.parts(a); [MH, MD] = C.parts(b); [TH, TD] = C.parts(d); PAR = PH.par; BODY = MH.body; FING = MH.fing;
   KIDS = PAR.map((_, i) => { const o = []; for (let j = i + 1; j < NB; j++) { let p = PAR[j]; while (p > i) p = PAR[p]; if (p === i) o.push(j); } return o; });
   const hand = k => { const d = MD['hand.' + k], o = []; for (let i = 0; i < 30; i++) o.push(qn([d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]])); return o; }, F = { m: hand('mfist'), f: hand('ffist') }, S = { m: hand('msoft'), f: hand('fsoft') }; FIST = (f, i) => (f ? F.f : F.m)[i]; SOFT = (f, i) => (f ? S.f : S.m)[i];
   [AX, AY, AZ] = H.air; AIR = C.D.air; Thing.pic = U.uArt.value; blobG = quads(BN, ['i', 's'], GL.blobV, GL.blobF, 1, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }); puffG = quads(PN, ['i', 'c'], GL.puffV, GL.puffF, 9, {});
-  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=1'), crew = await import('./crew.js?v=1'); await Promise.all([life.start(C), crew.start(C)]); C.alive = true;
+  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=3'), crew = await import('./crew.js?v=3'); await Promise.all([life.start(C), crew.start(C)]); C.alive = true;
 }
 export { who };
 export const moves = () => MH.clips;

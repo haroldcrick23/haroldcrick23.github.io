@@ -105,7 +105,7 @@ void main(){ vec4 t=texture(uPic,vU); if(t.a<.5) discard; float k=uF.z>.5?coat(v
   thingV: HEAD + `in vec4 tp,tn,ta,tc; in vec2 tu; uniform mat4 uM; out vec3 vP,vN,vO; out vec2 vU; flat out vec4 vA; out vec4 vC;
 void main(){ vec3 p=tp.xyz/2000.; vO=p; vP=(uM*vec4(p,1.)).xyz; vN=mat3(uM)*tn.xyz; vU=tu/512.; vA=ta; vC=tc; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
   thingF: PRE.replace('float moving', FRAG + 'float moving') + `in vec3 vN,vO; in vec2 vU; flat in vec4 vA; in vec4 vC; uniform vec3 uA[5],uF; uniform sampler2D uPic; out vec4 o;
-void main(){ vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(uEye-vP),s=N*N; float la=vA.x,kd=vA.z; vec3 al; float a=1.; if(kd>7.5){ vec4 t=texture(uPic,vU*.03125); if(t.a<.35) discard; al=pow(t.rgb,vec3(2.2)); } else { al=pow(texture(uTile,vec3(vU,la)).rgb,vec3(2.2))*pow(vC.rgb,vec3(1.6)); }
+void main(){ vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(uEye-vP),s=N*N; float la=vA.x,kd=vA.z; vec3 al; float a=1.; if(kd>7.5){ vec4 t=texture(uPic,vU*.0625); if(t.a<.35) discard; al=pow(t.rgb,vec3(2.2)); } else { al=pow(texture(uTile,vec3(vU,la)).rgb,vec3(2.2))*pow(vC.rgb,vec3(1.6)); }
   if(kd>4.5&&kd<5.5){ o=vec4(mix(vec3(1.),pow(vC.rgb,vec3(.8)),uF.y),1.); return; }
   vec3 E=s.x*(N.x>0.?uA[2]:uA[3])+s.y*(N.y>0.?uA[0]:uA[1]*.45+uA[4]*.25)+s.z*(N.z>0.?uA[1]:uA[4]); E*=mix(.40,1.,vC.a); float gl=0.,me=0.; if(kd>1.5&&kd<2.5) gl=.42; else if(kd>2.5&&kd<3.5){ gl=.75; me=.55; }
   float d=texture(uNoise,vO.xy*.31+vO.z*.23).a,e=texture(uNoise,vO.xy*1.7+vO.z*1.1).a; if(kd>1.5&&kd<3.5){ float r=smoothstep(.55,.63,d*.6+e*.4); al=mix(al,vec3(.22,.10,.05)*(.5+e),r*vA.w/255.); gl*=1.-.6*r; } al*=mix(1.06,.74,smoothstep(.35,.7,d));
@@ -116,4 +116,17 @@ void main(){ vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(uEye-vP),s=N*N;
   blobF: `precision highp float; in vec2 vQ; in float vK; out vec4 o; void main(){ float r=length(vQ); float a=pow(max(1.-r,0.),1.5)*vK; if(a<.004) discard; o=vec4(.10,.09,.08,a); }`,
   puffV: HEAD + `in vec2 v; in vec4 i,c; out vec2 vQ; out vec4 vC; void main(){ vQ=v; vC=c; vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),U=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); gl_Position=projectionMatrix*viewMatrix*vec4(i.xyz+(R*v.x+U*v.y)*i.w,1.); }`,
   puffF: `precision highp float; uniform sampler2D uNoise; uniform float uT; in vec2 vQ; in vec4 vC; out vec4 o; void main(){ float r=length(vQ),n=texture(uNoise,vQ*.11+vec2(vC.y,vC.y*.7+uT*.012)).a; float a=smoothstep(1.,.1,r+(n-.5)*1.5)*vC.x; if(a<.003) discard; o=vec4(vec3(vC.z),a); }`,
+  // washing on the line and paper carps, moved by the wind
+  clothV: HEAD + `in vec3 p,r,c,e; in vec4 u; uniform float uT; uniform vec4 gU[32],gV[32]; out vec3 vP,vC,vE; out vec4 vU; out vec2 vM; flat out float vG;
+void main(){ float ty=floor(u.w),sd=fract(u.w)*57.,t=uT; vec3 d=vec3(0.,-1.,0.),n=normalize(cross(r,d)); if(n.z<0.) n=-n; vec3 P; float g=fract(u.z)*100.,h=floor(u.z)*.01;
+  if(ty<4.5){ float v=u.y,q=pow(v,1.35)*h; float s=q*(.13+.17*sin(t*1.5+sd+u.x*1.3)+.075*sin(t*3.7+sd*2.+u.x*4.+v*2.)); P=p+r*u.x+d*(v*h-abs(s)*.25)+n*s+r*q*.06*sin(t*1.1+sd); }
+  else { float L=length(r),a=u.x+.5,wv=a*a; vec3 k=r/L; P=p+k*L*(a*(1.-.06*sin(t*2.+sd)))+vec3(0.,1.,0.)*(-u.y*h*(1.-.25*a)+wv*(-.30+.22*sin(t*2.3+sd-a*4.2)))+n*(wv*.30*sin(t*2.9+sd*1.7-a*5.)+(1.-pow(abs(u.y*2.),2.))*h*.42*(1.-.6*a)); }
+  vP=P; vC=c; vE=e; vU=vec4(u.xy,ty,sd); vG=g; int i=int(g+.5); vM=vec2(dot(gU[i],vec4(P,1.)),dot(gV[i],vec4(P,1.))); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
+  clothF: PRE.replace('float moving', `in vec3 vP; float moving`) + `in vec3 vC,vE; in vec4 vU; in vec2 vM; flat in float vG; out vec4 o;
+void main(){ float x=abs(vU.x),y=vU.y,ty=vU.z,k=coat(vM).x; if(k<.004) discard; vec3 al=pow(vC,vec3(2.2));
+  if(ty>.5&&ty<1.5){ float b=y<.34?mix(.5,.36,smoothstep(.10,.34,y)*0.+0.)-.0:.30; if(y<.36){ float sl=.30+.20*(1.-smoothstep(.0,.36,abs(y-.16))); b=sl; } if(x>b||(x<.09&&y<.05)) discard; }
+  else if(ty>1.5&&ty<2.5){ if(x>.40+.08*y||(y>.30&&x<.035+.05*y)) discard; if(y<.05) al*=.7; }
+  else if(ty>2.5&&ty<3.5){ float f=fract((vU.x+.5)*4.); if(f>.56) discard; float id=floor((vU.x+.5)*4.); al=mix(al,al.zxy,step(1.5,mod(id+vU.w,3.))); if(y>.8&&f<.1) discard; }
+  else if(ty>4.5){ float a=vU.x+.5,b=y*2.; if(a>.80&&abs(b)<(a-.80)*4.2) discard; if(abs(b)>.94&&a<.06) discard; float ed=smoothstep(.0,.03,a-.20); vec2 q=vec2(a*17.,b*4.+mod(floor(a*17.),2.)*.5); vec2 f=vec2(fract(q.x),fract(q.y)-.5); float sc=length(vec2(f.x-.1,f.y*1.05)); vec3 w=vec3(.86,.84,.78); al=a<.20?mix(w,al,step(.13,a)*0.+smoothstep(.6,.95,abs(b))):mix(al,w,smoothstep(.55,.62,sc)*.8); float e=length(vec2((a-.10)*3.1,abs(b)-.42)); al=e<.20?(e<.10?vec3(.01):w):al; if(a>.80) al*=.75; al*=mix(1.,.8,smoothstep(.0,1.,abs(b))); }
+  vec3 N=normalize(cross(dFdx(vP),dFdy(vP))),V=normalize(uEye-vP); if(dot(N,V)<0.) N=-N; float s=texture(uNoise,vP.xy*.4).a,fo=texture(uNoise,vec2(vU.y*.02+vU.w,vU.x*.10+vU.w*.3)).a; al*=mix(.80,.60,s)*mix(1.12,.80,smoothstep(.35,.65,fo)); vec3 E=vE*(.80+.30*N.y+.15*N.z); float su=.75; vec3 c=lit(al,N,N,V,E,su,.02,0.); c+=al*SUNC*max(dot(-N,uSun),0.)*.4; o=vec4(mix(vec3(1.),film(c),k),1.); }`,
 };

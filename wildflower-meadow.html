@@ -11,17 +11,22 @@
   canvas.on { opacity: 1; }
   .back { position: fixed; z-index: 2; top: 23px; left: 20px; color: inherit; text-decoration: none; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
+  .mute { position: fixed; z-index: 2; top: 23px; right: 20px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .mute:hover, .mute:focus-visible { text-decoration: underline; }
   .sorry { display: none; margin: 63px 20px; } .plain .sorry { display: block; }
 </style>
 </head>
 <body>
 
   <a class="back" href="index.html">Back</a>
+  <button class="mute" type="button">Mute</button>
   <canvas id="meadow" role="img" aria-label="A wide meadow under a blue sky with white clouds, full of wildflowers all the way to the hills. The grass and stems look real, the flowers are made of circles, squares, rectangles and triangles. Click or drag across them and their petals float up into the sky."></canvas>
   <p class="sorry">This page needs graphics that this browser has turned off.</p>
 
-  <!-- The numbers to play with are at the top of meadow/meadow.js -->
-  <script type="module" src="meadow/meadow.js?v=1"></script>
+  <!-- The numbers to play with are at the top of meadow/meadow.js, and how loud everything is at the top of sound/meadow.js -->
+  <script src="sound/sound.js?v=1"></script>
+  <script src="sound/meadow.js?v=1"></script>
+  <script type="module" src="meadow/meadow.js?v=2"></script>
 
 </body>
 </html>

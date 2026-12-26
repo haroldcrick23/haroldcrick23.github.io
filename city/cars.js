@@ -1,5 +1,5 @@
 // what drives by: small cars, scooters, people on racing bikes. They keep their distance and nobody drives through anybody
-import { who, Body, Thing, folk, seen, puff, blob, yaw, qm, qc, qv, qa, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=7';
+import { who, Body, Thing, folk, seen, puff, blob, yaw, qm, qc, qv, qa, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=8';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1)), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)];
 // ---------------------------------------------------------------- the road: a line at NEAR metres from the houses, from the right end to the left end
 export const NEAR = 7.95, AWAY = 10.75, ROADY = -.14; const PTS = [], STEP = .5;

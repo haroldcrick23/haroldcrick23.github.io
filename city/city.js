@@ -6,7 +6,7 @@ const VIEW = 34;              // how wide the lens is, in degrees
 const CLOSEST = 4.5, FARTHEST = 40;   // how near and how far you can go, in metres
 const TURN = 0.95, UP = 0.42;         // how far you can walk round to the side, and look down from above
 import * as T from './three.js';
-import { GL } from './shaders.js?v=7';
+import { GL } from './shaders.js?v=8';
 
 const canvas = document.querySelector('#city'), sorry = () => document.body.classList.add('plain');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), PI = Math.PI;
@@ -87,8 +87,9 @@ export const U = { uT: { value: 0 }, uIn: { value: 0 }, uEye: { value: cam.posit
 const mat = (v, f, o = {}, u = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: v, fragmentShader: f, uniforms: Object.assign({}, U, u), ...o });
 const scene = new T.Scene(), over = new T.Scene(); for (const s of [scene, over]) s.matrixAutoUpdate = false;
 const attr = (a, n, norm) => new T.BufferAttribute(a, n, norm), add = (o, s = scene) => { o.matrixAutoUpdate = false; s.add(o); return o; };
-const town = { tp: attr(D.tp, 4), tn: attr(D.tn, 4), tu: attr(D.tu, 2), ta: attr(D.ta, 4), tc: attr(D.tc, 4, true), tl: attr(D.tl, 4, true), tw: attr(new Uint16Array(D.tl.buffer, D.tl.byteOffset, D.tl.length / 2), 2, true) }, idx = attr(D.idx, 1), townM = mat(GL.townV, GL.townF);
-for (const g of H.groups) if (g.count) { const q = new T.BufferGeometry(); for (const k in town) q.setAttribute(k, town[k]); q.setIndex(idx); q.setDrawRange(g.first, g.count); q.boundingBox = new T.Box3(new T.Vector3(...g.box[0]), new T.Vector3(...g.box[1])); q.boundingSphere = q.boundingBox.getBoundingSphere(new T.Sphere()); add(new T.Mesh(q, townM)); }
+const town = { tp: attr(D.tp, 4), tn: attr(D.tn, 4), tu: attr(D.tu, 2), ta: attr(D.ta, 4), tc: attr(D.tc, 4, true), tl: attr(D.tl, 4, true), tw: attr(new Uint16Array(D.tl.buffer, D.tl.byteOffset, D.tl.length / 2), 2, true) }, idx = attr(D.idx, 1), townM = mat(GL.townV, GL.townF.replace(/if\(uIn<50\.\)\{[^}]*\}/, '')), growM = mat(GL.townV, GL.townF), walls = [];   // growM: while the street is being built. It is slower, so it goes away afterwards
+for (const g of H.groups) if (g.count) { const q = new T.BufferGeometry(); for (const k in town) q.setAttribute(k, town[k]); q.setIndex(idx); q.setDrawRange(g.first, g.count); q.boundingBox = new T.Box3(new T.Vector3(...g.box[0]), new T.Vector3(...g.box[1])); q.boundingSphere = q.boundingBox.getBoundingSphere(new T.Sphere()); walls.push(add(new T.Mesh(q, growM))); }
+{ const q = new T.Mesh(walls[0].geometry, townM); add(q).matrix.makeScale(0, 0, 0); q.frustumCulled = false; }                       // nothing to see: gets the fast one ready in time
 const loose = (d, n, names, i) => { const q = new T.BufferGeometry(), c = d.length / n; let o = 0; for (const [k, s] of names) { const a = new Float32Array(c * s); for (let j = 0; j < c; j++) for (let e = 0; e < s; e++) a[j * s + e] = d[j * n + o + e]; q.setAttribute(k, attr(a, s)); o += s; } if (i) q.setIndex(attr(i, 1)); return q; };
 const deco = add(new T.Mesh(loose(D.dec, H.dec[1], [['p', 3], ['n', 3], ['u', 2], ['l', 4], ['w', 1], ['g', 1], ['c', 4]], D.deci), mat(GL.decoV, GL.decoF, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }))); deco.frustumCulled = false; deco.renderOrder = 2;
 const panes = add(new T.Mesh(loose(D.pane, H.pane[1], [['p', 3], ['ax', 3], ['ay', 3], ['q', 2], ['r', 4], ['s', 2], ['g', 1], ['l', 4]], D.panei), mat(GL.paneV, GL.paneF, { transparent: true, side: T.DoubleSide }))); panes.frustumCulled = false; panes.renderOrder = 6;
@@ -161,19 +162,19 @@ function walk(dt) { if (!keys.size) return; const s = dt * (2.2 + aim.d * .42), 
 // ---------------------------------------------------------------- when you arrive the street slowly builds itself: the ground, then the houses brick by brick, then what hangs on them, then the people
 const SLOW = 1.0, BUILT = 15;                                              // SLOW: 2 takes twice as long. BUILT: seconds until the last piece is there
 for (const g of LAY) { const [x, y, w, h] = g.r; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) M[(j * MW + i) * 2] = 255; touch(x, y, x + w, y + h); }
-let grown = 0, held = 0; function grow(dt) { if (!grown && !CITY.alive && (held += dt) < 5) return false; grown += dt / SLOW; U.uIn.value = grown; if (grown < BUILT) return false; U.uIn.value = 99; return true; }   // it waits until everybody is there, so that nothing stutters
+const done = () => { for (const m of walls) m.material = townM; }; let grown = 0, held = 0; function grow(dt) { if (!grown && !CITY.alive && (held += dt) < 5) return false; grown += dt / SLOW; U.uIn.value = grown; if (grown < BUILT) return false; U.uIn.value = 99; return true; }   // it waits until everybody is there, so that nothing stutters
 
 // ---------------------------------------------------------------- run
-let ready = false, t0 = 0, tp = 0, clock = 0, slow = 0, fast = 0; const jobs = []; export const every = f => jobs.push(f);
+let again = false, ready = false, t0 = 0, tp = 0, clock = 0, slow = 0, fast = 0; const jobs = []; export const every = f => jobs.push(f);
 function frame(dt) {
-  clock += dt; U.uT.value = clock; if (!ready && grow(dt)) ready = true;
+  clock += dt; U.uT.value = clock; if (!ready && grow(dt)) { ready = true; done(); }
   walk(dt); const k = 1 - Math.exp(-dt * 9), kp = 1 - Math.exp(-dt * 3); for (const q in now) now[q] = mix(now[q], aim[q], k); const f = mode === 'wipe' ? 0 : 1; if (f && !phone) { px = mix(px, (mx / W - .5) * 2, kp); py = mix(py, (my / Hh - .5) * 2, kp); } place(now);
   for (const j of jobs) j(dt, clock); rest(); dry(clock); send(); window.QUIET || draw();
 }
 export const casts = new T.Scene(); casts.matrixAutoUpdate = false;
 function draw() { R.setRenderTarget(shT); R.clear(); casts.children.length && (ready || grown > 8) && R.render(casts, shC); R.setRenderTarget(null); R.clear(); R.render(scene, cam); }
-function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; return; } const dt = Math.min(.05, (t - tp) / 1000 || .016); tp = t; frame(dt); window.sound?.tick(dt);
-  if (clock > 5 && !document.hidden) { if (dt > .0225) slow++; else if (dt < .0178) fast++; if (slow + fast > 90) { if (slow > 40 && ratio > 1.2) { ratio = Math.max(1.2, ratio - .2); size(); } slow = fast = 0; } } }
-window.CITY = { every, live, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, get shut() { return shut; }, get spent() { return spent; }, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, get grown() { return ready ? 99 : grown; }, finish() { grown = 99; U.uIn.value = 99; ready = true; send(); } };
+function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; return; } const dt = Math.min(.05, (t - tp) / 1000 || .016); tp = t; if (again) { again = false; size(); } frame(dt); window.sound?.tick(dt);
+  if (ready && !document.hidden) { if (dt > .0225) slow++; else if (dt < .0178) fast++; if (slow + fast > 90) { if (slow > 14 && ratio > 1.2) { ratio = Math.max(1.2, ratio - .2); again = true; } slow = fast = 0; } } }
+window.CITY = { every, live, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, get shut() { return shut; }, get spent() { return spent; }, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, get grown() { return ready ? 99 : grown; }, finish() { grown = 99; U.uIn.value = 99; ready = true; done(); send(); } };
 place(now); requestAnimationFrame(t => { tp = t; loop(t); });
-import('./people.js?v=7').then(m => m.start(window.CITY)).catch(e => console.error(e));
+import('./people.js?v=8').then(m => m.start(window.CITY)).catch(e => console.error(e));

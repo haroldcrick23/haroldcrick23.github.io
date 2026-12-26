@@ -1,10 +1,10 @@
 // the painters: whatever gets wiped away, somebody turns up and rolls it back on
-import { who, Body, Thing, folk, seen, puff, blob, across, ground, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=21';
-import { Walker, feet, handTo, inHand, Smoke } from './life.js?v=21';
-import { lane } from './ring.js?v=21';
-import { NEAR, road, along as along_, cars, clear as roadClear, gapAhead } from './cars.js?v=21';
-import { at as ringAt, local, psi, wrap, gap as ringGap, kerb as ringKerb, STREETS } from './ring.js?v=21';
-import { path as footpath, near_free, walkable } from './nav.js?v=21';
+import { who, Body, Thing, folk, seen, puff, blob, across, ground, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=22';
+import { Walker, feet, handTo, inHand, Smoke } from './life.js?v=22';
+import { lane } from './ring.js?v=22';
+import { NEAR, road, along as along_, cars, clear as roadClear, gapAhead } from './cars.js?v=22';
+import { at as ringAt, local, psi, wrap, gap as ringGap, kerb as ringKerb, STREETS } from './ring.js?v=22';
+import { path as footpath, near_free, walkable } from './nav.js?v=22';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1)), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], damp = (k, dt) => 1 - Math.exp(-k * dt);
 let C, G, M, FZ, FW, MW, now = 0;
 const MEN = ['construction_male_04', 'construction_male_05', 'construction_male_03', 'construction_male_02', 'wood_male_01', 'gardener_male_01'], SMOKER = 'gardener_male_01';

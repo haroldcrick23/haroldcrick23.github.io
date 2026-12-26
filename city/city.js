@@ -6,9 +6,9 @@ const VIEW = 37;              // how wide the lens is, in degrees
 const CLOSEST = 4.5;          // how near you can go, in metres. The farthest is the middle of the circle
 const TURN = 0.95, UP = 0.42;         // how far you can walk round to the side, and look down from above
 import * as T from './three.js';
-import { GL } from './shaders.js?v=21';
-import * as RING from './ring.js?v=21';
-import * as NAV from './nav.js?v=21';
+import { GL } from './shaders.js?v=22';
+import * as RING from './ring.js?v=22';
+import * as NAV from './nav.js?v=22';
 
 const canvas = document.querySelector('#city'), sorry = () => document.body.classList.add('plain');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), PI = Math.PI;
@@ -54,7 +54,7 @@ function stack(n, s, one) {                                              // many
 }
 const TILES = 36, PROPS = 6, SMALL = phone, tiles = stack(TILES + PROPS, SMALL ? 512 : 1024), bumps = stack(TILES, 512, true);
 const two = i => String(i).padStart(2, '0');
-const [raw, light, wear, art, art2] = await Promise.all([unzip('city.bin?v=21'), picture('light.webp?v=21', false), picture('wear.webp?v=21', false), picture('pictures.webp?v=3', false), picture('pictures2.webp?v=21', false),
+const [raw, light, wear, art, art2] = await Promise.all([unzip('city.bin?v=22'), picture('light.webp?v=22', false), picture('wear.webp?v=22', false), picture('pictures.webp?v=3', false), picture('pictures2.webp?v=22', false),
   ...Array.from({ length: TILES + PROPS }, (_, i) => picture((SMALL ? 'small/' : 'tex/') + two(i) + '.webp?v=3').then(p => tiles.put(i, p))), ...Array.from({ length: TILES }, (_, i) => picture('tex/h' + two(i) + '.webp?v=3').then(p => bumps.put(i, p)))]);
 tiles.done(); bumps.done();
 const [H, D] = parts(raw), [MW, MH] = H.mask, G = {}; H.groups.forEach(g => { G[g.i] = g; g.m = new T.Matrix4().fromArray(g.M); g.inv = g.m.clone().invert(); });
@@ -150,7 +150,7 @@ function wipe(X, Y) {
     note(h.g, p ? p.x : x, p ? p.y : y, x, y, r, h.z, rub(h.g, p ? p.x : x, p ? p.y : y, x, y, r, 0, .62, .93));
   }
   for (const h of side) { let r = clamp(ERASER * pxm * h.t, .06, 1.6) * .6, p = h, m = 1.7; for (const o of slid) { const e = Math.hypot(o.x - h.x, o.y - h.y); if (o.g === h.g && e < m && Math.abs(o.z - h.z) < .5) { m = e; p = o; } } if ((h.g & 31) === 10 && c0 && c0.g === h.g && Math.hypot(c0.x - h.x, c0.y - h.y) < 7 && Math.abs(c0.z - h.z) < .4) { p = c0; r *= 1.5; } note(h.g, p.x, p.y, h.x, h.y, r, h.z, rub(h.g, p.x, p.y, h.x, h.y, r, 0, .5, .93)); }
-  slid = last ? side : []; last = next; if (c0) spent += got / (pxm * c0.t) ** 2; if (spent > ENOUGH(now.z)) { shut = true; last = null; } return !!hits.size;
+  slid = last ? side : []; last = next; if (c0) spent += got * clamp(Math.abs(c0.nz) * 1.1, .2, 1) / (pxm * c0.t) ** 2; if (spent > ENOUGH(now.z)) { shut = true; last = null; } return !!hits.size;
 }
 
 // ---------------------------------------------------------------- hands: wipe on the buildings, look around everywhere else
@@ -159,12 +159,13 @@ const at = e => { mx = e.clientX; my = e.clientY; };
 canvas.addEventListener('pointerdown', e => {
   at(e); try { canvas.setPointerCapture(e.pointerId); } catch {} ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptr.size === 2) { const [a, b] = [...ptr.values()]; mode = 'pinch'; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; last = null; return; }
-  if (ptr.size > 2) return; ray(mx, my); if (e.button === 0 && !e.shiftKey && ready && (strike() || rub_(mx, my) !== null)) { mode = 'wipe'; last = null; wipe(mx, my); } else { mode = 'turn'; turnFrom = [mx, my, aim.yaw, aim.pit]; }
+  if (ptr.size > 2) return; ray(mx, my); if (e.button === 0 && !e.shiftKey && ready && (strike() || rub_(mx, my) !== null)) { mode = 'wipe'; last = null; swept = null; sweep(mx, my); } else { mode = 'turn'; turnFrom = [mx, my, aim.yaw, aim.pit]; }
 });
+let swept = null; const sweep = (x, y) => { const p = swept || [x, y], d = Math.hypot(x - p[0], y - p[1]), n = Math.min(48, Math.max(1, Math.ceil(d / 9))); for (let i = 1; i <= n; i++) wipe(p[0] + (x - p[0]) * i / n, p[1] + (y - p[1]) * i / n); swept = [x, y]; };      // a quick stroke leaves no gaps
 canvas.addEventListener('pointermove', e => {
   if (ptr.has(e.pointerId)) ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (mode === 'pinch' && ptr.size >= 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, m = mpp(); draw_in(pinch.d / d); aim.s -= (x - pinch.x) * m; aim.y += (y - pinch.y) * m; pinch = { d, x, y }; hold(aim); return; }
-  at(e); if (mode === 'wipe') { for (const c of (e.getCoalescedEvents?.() || []).concat(e)) wipe(c.clientX, c.clientY); } else if (mode === 'turn') { aim.yaw = turnFrom[2] - (mx - turnFrom[0]) / W * 2.1; aim.pit = turnFrom[3] + (my - turnFrom[1]) / Hh * 1.1; hold(aim); }
+  at(e); if (mode === 'wipe') { for (const c of (e.getCoalescedEvents?.() || []).concat(e)) sweep(c.clientX, c.clientY); } else if (mode === 'turn') { aim.yaw = turnFrom[2] - (mx - turnFrom[0]) / W * 2.1; aim.pit = turnFrom[3] + (my - turnFrom[1]) / Hh * 1.1; hold(aim); }
 });
 const up = e => { ptr.delete(e.pointerId); if (mode === 'pinch' && ptr.size) return; mode = ''; last = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', e => e.preventDefault());
 const mpp = () => 2 * Math.tan(cam.fov * PI / 360) * far(aim) / Hh, LOGD = () => { const p = RING.at(aim.s, .8); return Math.log(Math.hypot(RING.CX - p[0], RING.CZ - p[1]) / CLOSEST); };                                                            // metres in a pixel, at the wall
@@ -188,12 +189,17 @@ let again = false, ready = false, t0 = 0, tp = 0, clock = 0, slow = 0, fast = 0;
 function frame(dt) {
   clock += dt; U.uT.value = clock; if (!ready && grow(dt)) { ready = true; done(); }
   walk(dt); const k = 1 - Math.exp(-dt * 9), kp = 1 - Math.exp(-dt * 3); for (const q in now) now[q] = mix(now[q], aim[q], k); const f = mode === 'wipe' ? 0 : 1; if (f && !phone) { px = mix(px, (mx / W - .5) * 2, kp); py = mix(py, (my / Hh - .5) * 2, kp); } place(now);
-  for (const j of jobs) j(dt, clock); rest(); dry(clock); send(); window.QUIET || draw();
+  for (const j of jobs) j(dt, clock); rest(); dry(clock); send(); window.QUIET || (warm(), draw());
 }
 export const casts = new T.Scene(); casts.matrixAutoUpdate = false;
+// everything is drawn once where nobody sees it, a few pieces per picture, so that nothing has to be fetched while you look round
+const warmed = new Set(); let warmT = null; function warm() {
+  const L = []; for (const S of [scene, casts]) for (const o of S.children) if (o.geometry && !warmed.has(o.geometry)) L.push([S, o]); if (!L.length) return; warmT ||= new T.WebGLRenderTarget(8, 8); const t0 = performance.now(); R.setRenderTarget(warmT); cam.layers.set(1);
+  for (const [S, o] of L) { if (warmed.has(o.geometry)) continue; warmed.add(o.geometry); const v = o.visible, f = o.frustumCulled; o.visible = true; o.frustumCulled = false; o.layers.set(1); R.render(S, cam); o.layers.set(0); o.visible = v; o.frustumCulled = f; if (performance.now() - t0 > (ready ? 2 : 6)) break; } cam.layers.set(0); R.setRenderTarget(null);
+}
 function draw() { R.setRenderTarget(shT); R.clear(); casts.children.length && (ready || grown > 8 || grown < .05) && R.render(casts, shC); R.setRenderTarget(null); R.clear(); R.render(scene, cam); }
 function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; return; } const dt = Math.min(.05, (t - tp) / 1000 || .016); tp = t; if (again) { again = false; size(); } frame(dt); window.sound?.tick(dt);
   if (ready && !document.hidden) { if (dt > .0225) slow++; else if (dt < .0178) fast++; if (slow + fast > 90) { if (slow > 14 && ratio > 1.2) { ratio = Math.max(1.2, ratio - .2); again = true; try { sessionStorage.setItem('sharp', ratio); } catch {} } slow = fast = 0; } } }
 window.CITY = { RING, NAV, H, spot, far, every, live, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, get shut() { return shut; }, get spent() { return spent; }, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, get grown() { return ready ? 99 : grown; }, finish() { grown = 99; U.uIn.value = 99; ready = true; done(); send(); } };
 place(now); requestAnimationFrame(t => { tp = t; loop(t); });
-import('./people.js?v=21').then(m => m.start(window.CITY)).catch(e => console.error(e));
+import('./people.js?v=22').then(m => m.start(window.CITY)).catch(e => console.error(e));

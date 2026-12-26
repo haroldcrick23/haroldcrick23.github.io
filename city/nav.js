@@ -1,0 +1,24 @@
+// the way on foot from anywhere to anywhere: over the pavement, round the tables, up the alley, down the streets, through the park. The map says where something stands
+let W, n, X0, Z0, S; export function map(a, h) { W = a; [n, X0, Z0, S] = h; }
+const ix = x => Math.floor((x - X0) / S), iz = z => Math.floor((z - Z0) / S), cost = (i, j) => i < 0 || j < 0 || i >= n || j >= n ? 0 : W[j * n + i], cx = i => X0 + (i + .5) * S, cz = j => Z0 + (j + .5) * S;
+export const walkable = (x, z) => cost(ix(x), iz(z));                          // 0 = no, 10 = pavement, 60 = road
+export function near_free(x, z, most = 3, road = false) {                      // the closest place to stand
+  const a = ix(x), b = iz(z); if (cost(a, b) && (road || cost(a, b) < 50)) return [x, z]; let q = null, qs = 1e9; const R = Math.ceil(most / S); for (let r = 1; r <= R; r++) { if (q && r * S > qs + S) break; for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r) { const c = cost(a + i, b + j); if (!c || (!road && c > 50)) continue; const X = cx(a + i), Z = cz(b + j), d = Math.hypot(X - x, Z - z) + (c > 12 ? .08 : 0); if (d < qs) { qs = d; q = [X, Z]; } } } return q || (road ? null : near_free(x, z, most, true));
+}
+export function sight(a, b, most = 1e9) {                                      // straight there without touching anything; returns what it costs, or 0
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.ceil(d / .1)); let s = 0; for (let i = 0; i <= k; i++) { const t = i / k, c = cost(ix(a[0] + (b[0] - a[0]) * t), iz(a[1] + (b[1] - a[1]) * t)); if (!c || c > most) return 0; s += c; } return s / (k + 1) * d + 1e-6;
+}
+let G, F, SEEN, tick = 0; const D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+export function path(a, b, { off = null, road = 1 } = {}) {                     // off(x, z): dearer places, for example where somebody works
+  if (!G) { G = new Float32Array(n * n); F = new Int32Array(n * n); SEEN = new Uint16Array(n * n); } if (++tick > 60000) { SEEN.fill(0); tick = 1; }
+  const A = near_free(a[0], a[1], 4, true), B = near_free(b[0], b[1], 4, true); if (!A || !B) return [a, b]; const s = iz(A[1]) * n + ix(A[0]), e = iz(B[1]) * n + ix(B[0]), ei = e % n, ej = (e / n) | 0, h = (i, j) => { const u = Math.abs(i - ei), v = Math.abs(j - ej); return 10 * (Math.max(u, v) + .4142 * Math.min(u, v)); };
+  const H = [], K = [], push = (k, f) => { let i = H.length; H.push(k); K.push(f); while (i) { const p = (i - 1) >> 1; if (K[p] <= f) break; H[i] = H[p]; K[i] = K[p]; i = p; } H[i] = k; K[i] = f; }, pop = () => { const r = H[0], k = H.pop(), f = K.pop(), m = H.length; if (m) { let i = 0; while (true) { let c = 2 * i + 1; if (c >= m) break; if (c + 1 < m && K[c + 1] < K[c]) c++; if (K[c] >= f) break; H[i] = H[c]; K[i] = K[c]; i = c; } H[i] = k; K[i] = f; } return r; };
+  G[s] = 0; F[s] = -1; SEEN[s] = tick; push(s, h(s % n, (s / n) | 0)); let ok = false, c = 0; while (H.length && c++ < 260000) { const q = pop(); if (q === e) { ok = true; break; } const i = q % n, j = (q / n) | 0, g = G[q]; for (const [u, v, l] of D) { const w = cost(i + u, j + v); if (!w) continue; if (u && v && (!cost(i + u, j) || !cost(i, j + v))) continue; const k = (j + v) * n + i + u, t = g + l * ((w > 50 ? w * road : w) + (off ? off(cx(i + u), cz(j + v)) : 0)); if (SEEN[k] === tick && G[k] <= t) continue; SEEN[k] = tick; G[k] = t; F[k] = q; push(k, t + h(i + u, j + v)); } }
+  if (!ok) return [a, A, B, b]; const P = []; for (let q = e; q >= 0; q = F[q]) P.push([cx(q % n), cz((q / n) | 0)]); P.reverse(); P[0] = A; P[P.length - 1] = B;
+  const O = [P[0]]; let i = 0; while (i < P.length - 1) { let j = Math.min(P.length - 1, i + 90), m = 0; for (; j > i + 1; j -= j > i + 12 ? 4 : 1) { const w = sight(P[i], P[j]); if (!w) continue; if (!m) m = 1; let l = 0; for (let k = i + 1; k <= j; k++) l += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]) * (walkable(...P[k]) || 10); if (w <= l * 1.04 + .5) break; } O.push(P[j]); i = j; }
+  if (Math.hypot(A[0] - a[0], A[1] - a[1]) > .05) O.unshift(a); if (Math.hypot(B[0] - b[0], B[1] - b[1]) > .05) O.push(b); if (O.length < 2) O.unshift(a); return O;
+}
+export function mend(P) {                                                      // a way somebody drew by hand: bend it round whatever stands on it
+  const Q = P.map(p => walkable(p[0], p[1]) ? p : null), O = []; let l = null; for (let i = 0; i < P.length; i++) { let p = Q[i]; if (!p) { if (i && i < P.length - 1) continue; O.push(P[i]); l = P[i]; continue; } if (l && walkable(...l) && !sight(l, p)) { const W_ = path(l, p); O.push(...W_.slice(1)); } else O.push(p); l = p; } return O;
+}
+export const length = P => { let d = 0; for (let i = 1; i < P.length; i++) d += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return d; };

@@ -1,8 +1,8 @@
 /* ============================================================
    SOUND
-   Shared by the eye, notebook, starlings and screen press pages.
+   Shared by the eye, notebook, starlings, screen press and cityscape pages.
    Every sound is a real recording. The moments they play are in
-   notebook.js, press.js, eye.js and starlings.js next to this file.
+   notebook.js, press.js, eye.js, starlings.js and city.js next to this file.
 
    VOLUME below turns everything up or down. The Mute button is in
    each page's own html, right under Back.

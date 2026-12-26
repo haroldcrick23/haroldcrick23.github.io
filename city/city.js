@@ -6,7 +6,7 @@ const VIEW = 34;              // how wide the lens is, in degrees
 const CLOSEST = 4.5, FARTHEST = 40;   // how near and how far you can go, in metres
 const TURN = 0.95, UP = 0.42;         // how far you can walk round to the side, and look down from above
 import * as T from './three.js';
-import { GL } from './shaders.js?v=6';
+import { GL } from './shaders.js?v=7';
 
 const canvas = document.querySelector('#city'), sorry = () => document.body.classList.add('plain');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), PI = Math.PI;
@@ -83,7 +83,7 @@ function dry(t) { if (t - dryAt < .12) return; dryAt = t; for (let n = dryers.le
 // ---------------------------------------------------------------- materials
 const S = 2048, shT = new T.WebGLRenderTarget(S, S, { depthBuffer: true }); shT.depthTexture = new T.DepthTexture(S, S, T.UnsignedIntType); shT.depthTexture.compareFunction = T.LessEqualCompare; shT.depthTexture.minFilter = shT.depthTexture.magFilter = T.LinearFilter;
 const sun = new T.Vector3().fromArray(H.sun), shC = new T.OrthographicCamera(-25, 25, 15, -15, 1, 90), shM = new T.Matrix4(); shC.position.set(5, 5, 3).addScaledVector(sun, 40); shC.up.set(0, 1, 0); shC.lookAt(5, 5, 3); shC.updateMatrixWorld(); shC.updateProjectionMatrix(); shM.multiplyMatrices(shC.projectionMatrix, shC.matrixWorldInverse);
-export const U = { uT: { value: 0 }, uEye: { value: cam.position }, uSun: { value: sun }, uMask: { value: mask }, uNoise: { value: noise }, uMS: { value: new T.Vector2(MW / 32, MH / 32) }, gU: { value: gU }, gV: { value: gV }, uTile: { value: tiles.tex }, uBump: { value: bumps.tex }, uLight: { value: flat(light, { mip: false }) }, uWear: { value: flat(wear, { mip: false }) }, uArt: { value: flat(art, { aniso: 6 }) }, uShade: { value: shT.depthTexture }, uShM: { value: shM }, uBall: { value: new T.Vector3(...(H.marks.find(m => m.n === 'party')?.x.ball || [0, 0, 0])) }, uPx: { value: 1 } };
+export const U = { uT: { value: 0 }, uIn: { value: 0 }, uEye: { value: cam.position }, uSun: { value: sun }, uMask: { value: mask }, uNoise: { value: noise }, uMS: { value: new T.Vector2(MW / 32, MH / 32) }, gU: { value: gU }, gV: { value: gV }, uTile: { value: tiles.tex }, uBump: { value: bumps.tex }, uLight: { value: flat(light, { mip: false }) }, uWear: { value: flat(wear, { mip: false }) }, uArt: { value: flat(art, { aniso: 6 }) }, uShade: { value: shT.depthTexture }, uShM: { value: shM }, uBall: { value: new T.Vector3(...(H.marks.find(m => m.n === 'party')?.x.ball || [0, 0, 0])) }, uPx: { value: 1 } };
 const mat = (v, f, o = {}, u = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: v, fragmentShader: f, uniforms: Object.assign({}, U, u), ...o });
 const scene = new T.Scene(), over = new T.Scene(); for (const s of [scene, over]) s.matrixAutoUpdate = false;
 const attr = (a, n, norm) => new T.BufferAttribute(a, n, norm), add = (o, s = scene) => { o.matrixAutoUpdate = false; s.add(o); return o; };
@@ -138,9 +138,9 @@ function wipe(X, Y) {
 const ptr = new Map(); let mode = '', turnFrom = null, pinch = null;
 const at = e => { mx = e.clientX; my = e.clientY; };
 canvas.addEventListener('pointerdown', e => {
-  at(e); try { canvas.setPointerCapture(e.pointerId); } catch {} ptr.set(e.pointerId, [e.clientX, e.clientY]); if (!ready) return;
+  at(e); try { canvas.setPointerCapture(e.pointerId); } catch {} ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (ptr.size === 2) { const [a, b] = [...ptr.values()]; mode = 'pinch'; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; last = null; return; }
-  if (ptr.size > 2) return; ray(mx, my); if (e.button === 0 && !e.shiftKey && strike()) { mode = 'wipe'; last = null; wipe(mx, my); } else { mode = 'turn'; turnFrom = [mx, my, aim.yaw, aim.pit]; }
+  if (ptr.size > 2) return; ray(mx, my); if (e.button === 0 && !e.shiftKey && ready && strike()) { mode = 'wipe'; last = null; wipe(mx, my); } else { mode = 'turn'; turnFrom = [mx, my, aim.yaw, aim.pit]; }
 });
 canvas.addEventListener('pointermove', e => {
   if (ptr.has(e.pointerId)) ptr.set(e.pointerId, [e.clientX, e.clientY]);
@@ -151,28 +151,29 @@ const up = e => { ptr.delete(e.pointerId); if (mode === 'pinch' && ptr.size) ret
 const mpp = () => 2 * Math.tan(cam.fov * PI / 360) * aim.d / Hh;                                                            // metres in a pixel, at the wall
 function zoom(f, X, Y) { const d0 = aim.d; aim.d = clamp(aim.d * f, CLOSEST, FARTHEST); const k = 1 - aim.d / d0, m = 2 * Math.tan(cam.fov * PI / 360) * d0 / Hh; aim.x += (X - W / 2) * m * k; aim.y -= (Y - Hh / 2) * m * k; hold(aim); }
 let coarse = 0;
-canvas.addEventListener('wheel', e => { e.preventDefault(); if (!ready) return; const u = e.deltaMode ? 30 : 1, dx = e.deltaX * u, dy = e.deltaY * u; if (e.ctrlKey || e.metaKey) return zoom(Math.exp(dy * .011), e.clientX, e.clientY);
+canvas.addEventListener('wheel', e => { e.preventDefault(); const u = e.deltaMode ? 30 : 1, dx = e.deltaX * u, dy = e.deltaY * u; if (e.ctrlKey || e.metaKey) return zoom(Math.exp(dy * .011), e.clientX, e.clientY);
   const wheel = e.deltaMode === 1 || (!dx && Math.abs(e.wheelDeltaY || 0) >= 120 && Math.abs(e.wheelDeltaY) % 120 === 0 && Math.abs(dy) >= 60); coarse = wheel ? Math.min(coarse + 1, 4) : Math.max(coarse - 1, 0);
   if (wheel && coarse > 0) return zoom(Math.exp(clamp(dy, -160, 160) * .0016), e.clientX, e.clientY); const m = mpp() * 1.0; aim.x += dx * m; aim.y -= dy * m; hold(aim); }, { passive: false });
 addEventListener('gesturestart', e => e.preventDefault()); addEventListener('gesturechange', e => e.preventDefault());
 const keys = new Set(); addEventListener('keydown', e => { if (/^(Arrow|[wasd+\-=]$)/.test(e.key) && !e.metaKey && !e.ctrlKey) { keys.add(e.key); e.key.startsWith('Arrow') && e.preventDefault(); } }); addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
 function walk(dt) { if (!keys.size) return; const s = dt * (2.2 + aim.d * .42), k = (...n) => n.some(q => keys.has(q)); aim.x += (k('ArrowRight', 'd') - k('ArrowLeft', 'a')) * s; aim.y += (k('ArrowUp', 'w') - k('ArrowDown', 's')) * s; aim.d *= Math.exp((k('-') - k('+', '=')) * dt * 1.4); hold(aim); }
 
-// ---------------------------------------------------------------- the street gets painted when you arrive: wide rollers, building by building
-const strokes = []; for (const g of LAY) { const w = g.hi[0] - g.lo[0], h = g.hi[1] - g.lo[1], r = g.i >= 16 ? .9 : .95, n = Math.ceil(w / (r * 1.55));  for (let i = 0; i < n; i++) { const x = g.lo[0] + (i + .5) * w / n, f = i % 2, X = v3.set(x, 0, 0).applyMatrix4(g.m).x; strokes.push({ g: g.i, x, r, y0: f ? g.hi[1] + r : g.lo[1] - r, y1: f ? g.lo[1] - r : g.hi[1] + r, t0: .5 + Math.abs(X - 4) * .055 + (i % 3) * .10 + (g.i >= 16 ? .25 : 0), T: .75 + h * .035, u: 0 }); } }
-function paintIn(t) { let busy = false; for (const s of strokes) { if (s.u >= 1) continue; busy = true; if (t < s.t0) continue; const u = Math.min(1, (t - s.t0) / s.T), a = s.y0 + (s.y1 - s.y0) * ease(s.u), b = s.y0 + (s.y1 - s.y0) * ease(u); rub(s.g, s.x, a, s.x, b, s.r, 1, .86); s.u = u; } if (!busy) for (const g of LAY) { const [x, y, w, h] = g.r; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) M[(j * MW + i) * 2] = 255; dryers.push([x, y, x + w, y + h, 0]); touch(x, y, x + w, y + h); } return !busy; }
+// ---------------------------------------------------------------- when you arrive the street slowly builds itself: the ground, then the houses brick by brick, then what hangs on them, then the people
+const SLOW = 1.0, BUILT = 15;                                              // SLOW: 2 takes twice as long. BUILT: seconds until the last piece is there
+for (const g of LAY) { const [x, y, w, h] = g.r; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) M[(j * MW + i) * 2] = 255; touch(x, y, x + w, y + h); }
+let grown = 0, held = 0; function grow(dt) { if (!grown && !CITY.alive && (held += dt) < 5) return false; grown += dt / SLOW; U.uIn.value = grown; if (grown < BUILT) return false; U.uIn.value = 99; return true; }   // it waits until everybody is there, so that nothing stutters
 
 // ---------------------------------------------------------------- run
 let ready = false, t0 = 0, tp = 0, clock = 0, slow = 0, fast = 0; const jobs = []; export const every = f => jobs.push(f);
 function frame(dt) {
-  clock += dt; U.uT.value = clock; if (!ready && paintIn(clock)) { ready = true; }
+  clock += dt; U.uT.value = clock; if (!ready && grow(dt)) ready = true;
   walk(dt); const k = 1 - Math.exp(-dt * 9), kp = 1 - Math.exp(-dt * 3); for (const q in now) now[q] = mix(now[q], aim[q], k); const f = mode === 'wipe' ? 0 : 1; if (f && !phone) { px = mix(px, (mx / W - .5) * 2, kp); py = mix(py, (my / Hh - .5) * 2, kp); } place(now);
   for (const j of jobs) j(dt, clock); rest(); dry(clock); send(); window.QUIET || draw();
 }
 export const casts = new T.Scene(); casts.matrixAutoUpdate = false;
-function draw() { R.setRenderTarget(shT); R.clear(); casts.children.length && R.render(casts, shC); R.setRenderTarget(null); R.clear(); R.render(scene, cam); }
-function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; return; } const dt = Math.min(.05, (t - tp) / 1000 || .016); tp = t; frame(dt);
+function draw() { R.setRenderTarget(shT); R.clear(); casts.children.length && (ready || grown > 8) && R.render(casts, shC); R.setRenderTarget(null); R.clear(); R.render(scene, cam); }
+function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; return; } const dt = Math.min(.05, (t - tp) / 1000 || .016); tp = t; frame(dt); window.sound?.tick(dt);
   if (clock > 5 && !document.hidden) { if (dt > .0225) slow++; else if (dt < .0178) fast++; if (slow + fast > 90) { if (slow > 40 && ratio > 1.2) { ratio = Math.max(1.2, ratio - .2); size(); } slow = fast = 0; } } }
-window.CITY = { every, live, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, get shut() { return shut; }, get spent() { return spent; }, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, finish() { for (const s of strokes) s.t0 = -9; paintIn(99); paintIn(99); ready = true; send(); } };
+window.CITY = { every, live, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, get shut() { return shut; }, get spent() { return spent; }, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, get grown() { return ready ? 99 : grown; }, finish() { grown = 99; U.uIn.value = 99; ready = true; send(); } };
 place(now); requestAnimationFrame(t => { tp = t; loop(t); });
-import('./people.js?v=6').then(m => m.start(window.CITY)).catch(e => console.error(e));
+import('./people.js?v=7').then(m => m.start(window.CITY)).catch(e => console.error(e));

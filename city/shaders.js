@@ -14,7 +14,14 @@ vec3 lit(vec3 al,vec3 N,vec3 B,vec3 V,vec3 E,float S,float gl,float me){
   return c; }
 vec3 film(vec3 c){ c*=1.34; c=c*(1.+c*.02)/(1.+c*.20); c=pow(max(c,0.),vec3(1./2.2)); float l=dot(c,vec3(.30,.59,.11)); c=mix(vec3(l),c,.90); c=mix(c,c*c*(3.-2.*c),.10); c=pow(c,vec3(.955,1.,1.075)); return min(c,1.)*.962+.038*vec3(1.,.99,.985); }
 `;
-const FRAG = `in vec3 vP;
+const FRAG = `in vec3 vP; uniform float uIn;
+// how the street builds itself when you arrive: 0 not there yet, 1 there. It goes up brick by brick, every house in its own time
+float bh(vec2 c){ return fract(sin(dot(c,vec2(12.98,78.23)))*43758.55); }
+float line(vec3 p){ return min(p.z,min((p.x+12.5)*.40674+p.z*.91355,(27.3-p.x)*.43837+p.z*.89879)); }                 // how far in front of the houses
+float born(vec3 p,float late){ if(uIn>50.) return 1.; late+=clamp((-line(p)-.25)*.6,0.,1.8); float s=p.x+p.z*.9,y=max(p.y,0.),row=floor(p.y/.085),c=bh(vec2(floor(s/.25+.5*mod(row,2.)),row)),a=texture(uNoise,vec2(p.x*.0105+.2,.31)).a,n=texture(uNoise,vec2(s*.05,p.y*.035)).a;
+  return smoothstep(0.,1.,(uIn-(.9+abs(p.x-4.)*.03+clamp((a-.5)*7.,-1.1,1.1)+5.4*pow(y/16.,.82)+clamp((n-.5)*3.2,-.8,.8)*smoothstep(0.,1.5,y)+c*.45+late))/.95); }
+float laid(vec3 p){ if(uIn>50.) return 1.; float n=texture(uNoise,p.xz*.06).a,row=floor(p.z/.13),c=bh(vec2(floor(p.x/.17+.5*mod(row,2.)),row)); return smoothstep(0.,1.,(uIn-(.05+length(p.xz-vec2(4.,4.))*.06+(n-.5)*3.+c*.4+(line(p)>-.1||(p.x>-2.3&&p.x<.9)?0.:p.x>23.&&p.x<27.4?3.6:5.)))/.95); }
+void there(vec3 p,float late){ if(uIn>50.) return; if(born(p,late)<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; }
 // the far ends of the street go off into white
 float mist(vec3 p){ return max(1.-smoothstep(-44.,-29.,p.x),smoothstep(43.,56.,p.x)); }
 // whatever comes right up to your eyes gives way
@@ -32,7 +39,7 @@ vec3 party(vec3 al,vec3 p,vec3 N){ vec3 d=p-uBall,q=normalize(d); float r=length
 const float SZ[42]=float[42](2.4,2.0,2.6,2.6,2.4,2.2,2.4,2.2,2.2,2.6,2.0,1.25,2.1,2.1,1.9,1.15,1.5,1.9,1.9,3.0,2.2,2.0,1.12,1.2,3.0,3.0,2.4,2.2,1.6,1.6,1.7,1.4,2.3,2.6,.8,2.4,1.,1.,1.,1.,1.,1.);
 vec3 bump(vec3 N,vec2 dh,float s){ vec3 x=dFdx(vP),y=dFdy(vP),a=cross(y,N),b=cross(N,x); float d=dot(x,a); vec3 g=sign(d)*(dh.x*a+dh.y*b); return normalize(abs(d)*N-s*g); }
 void main(){
-  float gi=vA.w; bool er=gi<9.5||gi>12.5; vec3 k=er?coat(vM):vec3(1.,0.,1.); if(k.x<.004){ o=vec4(1.); return; }
+  float gi=vA.w; bool er=gi<9.5||gi>12.5; vec3 k=er?coat(vM):vec3(1.,0.,1.); if(k.x<.004){ o=vec4(1.); return; } if(uIn<50.){ float b=gi>9.5&&gi<10.5&&vP.y<.12?laid(vP):born(vP,gi>15.5?.9:gi>11.5&&gi<12.5?1.5:gi>10.5&&gi<11.5?.25:0.); if(b<.01) discard; k.x*=b; }
   float la=vA.x,lb=vA.y,kd=vA.z; vec3 N=normalize(vN),V=normalize(uEye-vP); vec2 u=vU;
   if(kd>4.5&&kd<5.5){ o=vec4(mix(vec3(1.),pow(vC.rgb,vec3(.8)),k.x),1.); return; }
   if(kd>7.5){ o=vec4(mix(vec3(1.),party(pow(texture(uTile,vec3(vU,la)).rgb,vec3(2.2))*pow(vC.rgb,vec3(1.6)),vP,N),k.x),1.); return; }
@@ -70,7 +77,7 @@ void main(){
   decoV: HEAD + `in vec3 p,n; in vec2 u; in vec4 l,c; in float w,g; uniform vec4 gU[32],gV[32]; out vec3 vP,vN; out vec2 vU,vM; out vec4 vL,vC; flat out float vF,vG;
 void main(){ vP=p+n*.0015; vN=n; vU=u; vL=l; vC=c; vF=w; vG=g; int i=int(g+.5); vM=vec2(dot(gU[i],vec4(p,1.)),dot(gV[i],vec4(p,1.))); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
   decoF: PRE.replace('float moving', FRAG + 'float moving') + `in vec3 vN; in vec2 vU,vM; in vec4 vL,vC; flat in float vF,vG; out vec4 o;
-void main(){ bool er=vG<9.5||vG>12.5; vec3 k=er?coat(vM):vec3(1.,0.,1.); vec4 t=texture(uArt,vU); float a=t.a*vC.a*k.x; if(a<.004) discard; vec3 N=normalize(vN),V=normalize(uEye-vP),E; float S; vec3 al=pow(t.rgb,vec3(2.2))*pow(vC.rgb,vec3(1.6));
+void main(){ bool er=vG<9.5||vG>12.5; vec3 k=er?coat(vM):vec3(1.,0.,1.); vec4 t=texture(uArt,vU); float a=t.a*vC.a*k.x*born(vP,2.0); if(a<.004) discard; vec3 N=normalize(vN),V=normalize(uEye-vP),E; float S; vec3 al=pow(t.rgb,vec3(2.2))*pow(vC.rgb,vec3(1.6));
   if(vF<-.5){ vec3 L=texture(uLight,vL.xy).rgb; E=L*L*2.; vec3 w=texture(uWear,vL.xy).rgb; S=w.r; al*=mix(vec3(1.),vec3(.62,.58,.52),clamp(w.b*.8,0.,.7)); } else { E=vL.rgb*vL.rgb*2.; S=vL.a; }
   o=vec4(mix(film(lit(al,N,N,V,E,S,.10+k.y*.6,0.)),vec3(1.),mist(vP)),a); }`,
   paneV: HEAD + `in vec3 p,ax,ay; in vec2 q,s; in vec4 r,l; in float g; uniform vec4 gU[32],gV[32]; uniform vec3 uEye; out vec3 vP,vD; out vec2 vQ,vM; flat out vec4 vR,vL; flat out vec2 vS; flat out float vG; out vec3 vN;
@@ -79,7 +86,7 @@ void main(){ vP=p; vQ=q; vR=r; vS=s; vL=l; vG=g; vec3 n=cross(ax,ay); vN=n; vec3
   paneF: PRE.replace('float moving', FRAG + 'float moving') + `in vec3 vD,vN; in vec2 vQ,vM; flat in vec4 vR,vL; flat in vec2 vS; flat in float vG; out vec4 o;
 float h1(float n){ return fract(sin(n*12.9898)*43758.5453); }
 void main(){ bool er=vG<9.5||vG>12.5; vec3 k=er?coat(vM):vec3(1.,0.,1.); float li=vS.x,cu=vS.y,sd=vR.w; vec3 d=normalize(vD),n=normalize(vN); vec3 E=vL.rgb*vL.rgb*2.;
-  if(li<-2.5){ if(k.x>.996) discard; o=vec4(vec3(1.)*(1.-k.x),1.-k.x); return; }
+  if(uIn<50.){ float b=born(vP,.8); if(b<.01) discard; k.x*=li<-2.5?1.:b; } if(li<-2.5){ if(k.x>.996) discard; o=vec4(vec3(1.)*(1.-k.x),1.-k.x); return; }
   vec3 V=normalize(uEye-vP); float f=.05+.95*pow(1.-clamp(abs(dot(V,n)),0.,1.),5.); vec3 Rr=reflect(-V,n); float cl=texture(uNoise,Rr.xy*vec2(.12,.2)+sd*.013).g; float sky=mix(.55,1.05,smoothstep(-.1,.45,Rr.y*.7+cl*.5)); vec3 rf=vec3(.93,.965,1.)*sky*clamp(dot(E,vec3(.6)),.15,1.1);
   vec2 ed=min(vQ,vR.xy-vQ); float g1=texture(uNoise,vQ*.17+sd*.11).a,g2=texture(uNoise,vec2(vQ.y*.030,vQ.x*.36+sd*.07)).b,g3=texture(uNoise,vQ*.9).a, gr=smoothstep(.40,.86,g1*.44+g2*.28+g3*.20+.26*exp(-min(ed.x,ed.y)*13.)+.10*exp(-ed.y*2.5)); vec3 du=vec3(.46,.41,.32)*(E*.95+SUNC*vL.a*max(dot(n,uSun),0.)*.55);
   if(li<-.5){ gr=gr*.62+.045; float a=clamp(f*1.1+.035,0.,1.); vec3 c=film(mix(rf*1.15,du,clamp(gr/(gr+a*.9),0.,1.))); a=a+(1.-a)*gr; c=mix(c,vec3(1.),mist(vP)); o=vec4(mix(vec3(1.),c*a,k.x),mix(1.,a,k.x)); return; }
@@ -104,13 +111,13 @@ void main(){ bool er=vG<9.5||vG>12.5; vec3 k=er?coat(vM):vec3(1.,0.,1.); float l
   bodyV: HEAD + `in vec4 p,n,j,w; in vec2 u; uniform vec4 uB[156],uGU,uGV; out vec3 vP,vN; out vec2 vU,vM;
 void main(){ vec4 P=vec4(p.xyz/8000.,1.); vec3 q=vec3(0.),m=vec3(0.); for(int i=0;i<4;i++){ float k=w[i]; if(k>0.){ int b=int(j[i]+.5)*3; vec4 a=uB[b],c=uB[b+1],d=uB[b+2]; q+=k*vec3(dot(a,P),dot(c,P),dot(d,P)); m+=k*vec3(dot(a.xyz,n.xyz),dot(c.xyz,n.xyz),dot(d.xyz,n.xyz)); } } vP=q; vN=m; vU=u; vM=vec2(dot(uGU,vec4(q,1.)),dot(uGV,vec4(q,1.))); gl_Position=projectionMatrix*viewMatrix*vec4(q,1.); }`,
   bodyF: PRE.replace('float moving', FRAG + 'float moving') + `in vec3 vN; in vec2 vU,vM; uniform sampler2D uPic; uniform vec3 uA[5],uF; out vec4 o;
-void main(){ vec4 t=texture(uPic,vU); if(t.a<.5) discard; shy(vP); float k=uF.z>.5?coat(vM).x:1.; vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(uEye-vP),s=N*N; vec3 E=s.x*(N.x>0.?uA[2]:uA[3])+s.y*(N.y>0.?uA[0]:uA[1]*.45+uA[4]*.25)+s.z*(N.z>0.?uA[1]:uA[4]); vec3 c=film(lit(pow(t.rgb,vec3(2.2))*.94,N,N,V,E,uF.x,.05,0.)); o=vec4(mix(vec3(1.),c,k*uF.y*(1.-mist(vP))),1.); }`,
+void main(){ vec4 t=texture(uPic,vU); if(t.a<.5) discard; shy(vP); there(vP,2.4); float k=uF.z>.5?coat(vM).x:1.; vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(uEye-vP),s=N*N; vec3 E=s.x*(N.x>0.?uA[2]:uA[3])+s.y*(N.y>0.?uA[0]:uA[1]*.45+uA[4]*.25)+s.z*(N.z>0.?uA[1]:uA[4]); vec3 c=film(lit(pow(t.rgb,vec3(2.2))*.94,N,N,V,E,uF.x,.05,0.)); o=vec4(mix(vec3(1.),c,k*uF.y*(1.-mist(vP))),1.); }`,
   bodyD: `precision highp float; in vec2 vU; uniform sampler2D uPic; out vec4 o; void main(){ if(texture(uPic,vU).a<.5) discard; o=vec4(1.); }`,
   // things people carry, ride and climb on
   thingV: HEAD + `in vec4 tp,tn,ta,tc; in vec2 tu; uniform mat4 uM; out vec3 vP,vN,vO; out vec2 vU; flat out vec4 vA; out vec4 vC;
 void main(){ vec3 p=tp.xyz/2000.; vO=p; vP=(uM*vec4(p,1.)).xyz; vN=mat3(uM)*tn.xyz; vU=tu/512.; vA=ta; vC=tc; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
   thingF: PRE.replace('float moving', FRAG + 'float moving') + `in vec3 vN,vO; in vec2 vU; flat in vec4 vA; in vec4 vC; uniform vec3 uA[5],uF,uK; uniform sampler2D uPic; out vec4 o;
-void main(){ shy(vP); vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(uEye-vP),s=N*N; float la=vA.x,kd=vA.z; vec3 al; float a=1.; if(kd>7.5){ vec4 t=texture(uPic,vU*.0625); if(t.a<.35) discard; al=pow(t.rgb,vec3(2.2)); } else { al=pow(texture(uTile,vec3(vU,la)).rgb,vec3(2.2))*pow(vC.rgb,vec3(1.6)); if(vA.y>.5) al*=uK; }
+void main(){ shy(vP); there(vP,2.4); vec3 N=normalize(gl_FrontFacing?vN:-vN),V=normalize(uEye-vP),s=N*N; float la=vA.x,kd=vA.z; vec3 al; float a=1.; if(kd>7.5){ vec4 t=texture(uPic,vU*.0625); if(t.a<.35) discard; al=pow(t.rgb,vec3(2.2)); } else { al=pow(texture(uTile,vec3(vU,la)).rgb,vec3(2.2))*pow(vC.rgb,vec3(1.6)); if(vA.y>.5) al*=uK; }
   if(kd>4.5&&kd<5.5){ o=vec4(mix(vec3(1.),pow(vC.rgb,vec3(.8)),uF.y),1.); return; }
   vec3 E=s.x*(N.x>0.?uA[2]:uA[3])+s.y*(N.y>0.?uA[0]:uA[1]*.45+uA[4]*.25)+s.z*(N.z>0.?uA[1]:uA[4]); E*=mix(.40,1.,vC.a); float gl=0.,me=0.; if(kd>1.5&&kd<2.5) gl=.42; else if(kd>2.5&&kd<3.5){ gl=.75; me=.55; }
   float d=texture(uNoise,vO.xy*.31+vO.z*.23).a,e=texture(uNoise,vO.xy*1.7+vO.z*1.1).a; bool pane=kd>1.5&&kd<2.5&&max(vC.r,vC.b)<.14&&vC.g>vC.r; if(pane) gl=1.; else if(kd>1.5&&kd<3.5){ float r=smoothstep(.55,.63,d*.6+e*.4); al=mix(al,vec3(.22,.10,.05)*(.5+e),r*vA.w/255.); gl*=1.-.6*r; } if(!pane) al*=mix(1.06,.74,smoothstep(.35,.7,d));
@@ -128,7 +135,7 @@ void main(){ float ty=floor(u.w),sd=fract(u.w)*57.,t=uT; vec3 d=vec3(0.,-1.,0.),
   else { float L=length(r),a=u.x+.5,wv=a*a; vec3 k=r/L; P=p+k*L*(a*(1.-.06*sin(t*2.+sd)))+vec3(0.,1.,0.)*(-u.y*h*(1.-.25*a)+wv*(-.30+.22*sin(t*2.3+sd-a*4.2)))+n*(wv*.30*sin(t*2.9+sd*1.7-a*5.)+(1.-pow(abs(u.y*2.),2.))*h*.42*(1.-.6*a)); }
   vP=P; vC=c; vE=e; vU=vec4(u.xy,ty,sd); vG=g; int i=int(g+.5); vM=vec2(dot(gU[i],vec4(P,1.)),dot(gV[i],vec4(P,1.))); gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`,
   clothF: PRE.replace('float moving', FRAG + 'float moving') + `in vec3 vC,vE; in vec4 vU; in vec2 vM; flat in float vG; out vec4 o;
-void main(){ float x=abs(vU.x),y=vU.y,ty=vU.z,k=coat(vM).x; if(k<.004) discard; vec3 al=pow(vC,vec3(2.2));
+void main(){ float x=abs(vU.x),y=vU.y,ty=vU.z,k=coat(vM).x; if(k<.004) discard; there(vP,2.2); vec3 al=pow(vC,vec3(2.2));
   if(ty>.5&&ty<1.5){ float b=y<.34?mix(.5,.36,smoothstep(.10,.34,y)*0.+0.)-.0:.30; if(y<.36){ float sl=.30+.20*(1.-smoothstep(.0,.36,abs(y-.16))); b=sl; } if(x>b||(x<.09&&y<.05)) discard; }
   else if(ty>1.5&&ty<2.5){ if(x>.40+.08*y||(y>.30&&x<.035+.05*y)) discard; if(y<.05) al*=.7; }
   else if(ty>2.5&&ty<3.5){ float f=fract((vU.x+.5)*4.); if(f>.56) discard; float id=floor((vU.x+.5)*4.); al=mix(al,al.zxy,step(1.5,mod(id+vU.w,3.))); if(y>.8&&f<.1) discard; }

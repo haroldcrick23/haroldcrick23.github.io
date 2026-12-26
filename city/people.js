@@ -121,6 +121,7 @@ const PN = 220, puffs = []; let puffG; export function puff(p, { v = [0, .25, 0]
 function haze(dt) {
   let n = 0; for (const [x, y, z, a, sx, sz, k] of blobs) { blobG.attributes.i.setXYZW(n, x, y, z, a); blobG.attributes.s.setXYZW(n, sx, sz, k, 0); n++; } blobG.instanceCount = n; blobG.attributes.i.needsUpdate = blobG.attributes.s.needsUpdate = true; blobs.length = 0; n = 0;
   for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; if (q.t > q.life) { puffs.splice(i, 1); continue; } if (q.g) { q.v[1] -= q.g * dt; for (let e = 0; e < 3; e++) q.p[e] += q.v[e] * dt; continue; } const d = Math.exp(-q.drag * dt); q.v[0] = q.v[0] * d + (Math.sin(q.t * 2.1 + q.r) * .05 + .02) * dt; q.v[1] = mix(.16, q.v[1], d); q.v[2] *= d; for (let e = 0; e < 3; e++) q.p[e] += q.v[e] * dt; }
+  if (C.grown < 9) { puffs.length = 0; if (C.grown < 6.5) blobG.instanceCount = 0; }
   puffs.sort((a, b) => a.p[2] - b.p[2]); for (const q of puffs) { const f = q.t / q.life; puffG.attributes.i.setXYZW(n, ...q.p, q.s + q.grow * Math.sqrt(q.t)); puffG.attributes.c.setXYZW(n, q.g ? q.k * (1 - f * f * .6) : q.k * Math.min(1, q.t * 9) * (1 - f) * (1 - f), q.r, q.c, 0); n++; } puffG.instanceCount = n; puffG.attributes.i.needsUpdate = puffG.attributes.c.needsUpdate = true;
 }
 const quads = (n, a, V, F, order, o) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('v', new T.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2)); g.setIndex(new T.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1)); for (const k of a) g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)); g.instanceCount = 0; const m = new T.Mesh(g, C.mat(V, F, { transparent: true, depthWrite: false, side: T.DoubleSide, ...o })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; scene.add(m); return g; };
@@ -146,7 +147,7 @@ export async function start(c) {
   KIDS = PAR.map((_, i) => { const o = []; for (let j = i + 1; j < NB; j++) { let p = PAR[j]; while (p > i) p = PAR[p]; if (p === i) o.push(j); } return o; });
   const hand = k => { const d = MD['hand.' + k], o = []; for (let i = 0; i < 30; i++) o.push(qn([d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]])); return o; }, F = { m: hand('mfist'), f: hand('ffist') }, S = { m: hand('msoft'), f: hand('fsoft') }; FIST = (f, i) => (f ? F.f : F.m)[i]; SOFT = (f, i) => (f ? S.f : S.m)[i];
   [AX, AY, AZ] = H.air; AIR = C.D.air; Thing.pic = U.uArt.value; blobG = quads(BN, ['i', 's'], GL.blobV, GL.blobF, 1, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }); puffG = quads(PN, ['i', 'c'], GL.puffV, GL.puffF, 9, {});
-  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=6'), cars = await import('./cars.js?v=6'), crew = await import('./crew.js?v=6'); await Promise.all([life.start(C), crew.start(C), cars.start(C)]); C.alive = true;
+  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=7'), cars = await import('./cars.js?v=7'), crew = await import('./crew.js?v=7'); await Promise.all([life.start(C), crew.start(C), cars.start(C)]); C.alive = true;
 }
 export { who };
 export const moves = () => MH.clips;

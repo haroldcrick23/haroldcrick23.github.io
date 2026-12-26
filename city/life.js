@@ -1,5 +1,5 @@
 // the neighbours: in their rooms, on their balconies, at the wine bar, walking past
-import { who, Body, Thing, folk, seen, puff, blob, plant, ground, frontz, air, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=9';
+import { who, Body, Thing, folk, seen, puff, blob, plant, ground, frontz, air, near, stick, yaw, qm, qc, qv, qa, qs, qn, between, basis, len, nor, sub, sum, dot, cross, lerp } from './people.js?v=10';
 const PI = Math.PI, clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)], smooth = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1));
 let C, H;
 const dec = v => { v /= 255; return v * v * 2; };
@@ -245,7 +245,7 @@ function washing(marks) {
   if (!I.length) return; const q = new T.BufferGeometry(); for (const [k, s] of [['p', 3], ['r', 3], ['c', 3], ['e', 3], ['u', 4]]) q.setAttribute(k, new T.BufferAttribute(new Float32Array(A[k]), s)); q.setIndex(new T.BufferAttribute(new Uint32Array(I), 1)); const o = new T.Mesh(q, C.mat(C.GL.clothV, C.GL.clothF, { side: T.DoubleSide })); o.frustumCulled = false; o.matrixAutoUpdate = false; C.scene.add(o);
 }
 export async function start(c) {
-  C = c; H = c.H; const marks = H.marks; const got = f => f.catch(e => console.error('life', e)); C.people.moves = C.people.moves || (await import('./people.js?v=9')).moves();
+  C = c; H = c.H; const marks = H.marks; const got = f => f.catch(e => console.error('life', e)); C.people.moves = C.people.moves || (await import('./people.js?v=10')).moves();
   await Promise.all([...marks.filter(m => m.n.startsWith('who:')).map(m => got(home(m))), ...marks.filter(m => m.n === 'table').map(m => got(table(m))), got(waiter()), got(stroll(.35)), got(stroll(.6)), got(stroll(.15)),
     got(pair('male_adult_07', 'female_adult_15', [6.98, 1.08], [6.14, .96])), got(party(marks.find(m => m.n === 'party'))), got(bed(marks.find(m => m.n === 'bed'), marks.find(m => m.n === 'who:bed')))]);
   washing(marks); folk.push(traffic); const sm = marks.filter(m => m.n === 'smoke'), st = marks.filter(m => m.n === 'steam'), br = marks.find(m => m.n === 'barber'); folk.push((dt, t) => { for (const [i, m] of sm.entries()) if (Math.random() < dt * 3.2 && Math.sin(t * .1 + i * 1.7) > -.6) puff([m.m[0] + rnd(-.05, .05), m.m[1], m.m[2]], { v: [.05, .5, 0], s: .10, grow: .42, life: 5.5, k: .13, c: .62, drag: .25 }); for (const m of st) if (Math.random() < dt * 5) puff([m.m[0], m.m[1], m.m[2]], { v: [0, .3, .2], s: .05, grow: .2, life: 2, k: .12, c: .9 }); });

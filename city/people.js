@@ -147,7 +147,7 @@ export async function start(c) {
   KIDS = PAR.map((_, i) => { const o = []; for (let j = i + 1; j < NB; j++) { let p = PAR[j]; while (p > i) p = PAR[p]; if (p === i) o.push(j); } return o; });
   const hand = k => { const d = MD['hand.' + k], o = []; for (let i = 0; i < 30; i++) o.push(qn([d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]])); return o; }, F = { m: hand('mfist'), f: hand('ffist') }, S = { m: hand('msoft'), f: hand('fsoft') }; FIST = (f, i) => (f ? F.f : F.m)[i]; SOFT = (f, i) => (f ? S.f : S.m)[i];
   [AX, AY, AZ] = H.air; AIR = C.D.air; Thing.pic = U.uArt.value; blobG = quads(BN, ['i', 's'], GL.blobV, GL.blobF, 1, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }); puffG = quads(PN, ['i', 'c'], GL.puffV, GL.puffF, 9, {});
-  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=9'), cars = await import('./cars.js?v=9'), crew = await import('./crew.js?v=9'); await Promise.all([life.start(C), crew.start(C), cars.start(C)]); C.alive = true;
+  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=10'), cars = await import('./cars.js?v=10'), crew = await import('./crew.js?v=10'); await Promise.all([life.start(C), crew.start(C), cars.start(C)]); C.alive = true;
 }
 export { who };
 export const moves = () => MH.clips;

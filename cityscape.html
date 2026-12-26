@@ -7,24 +7,20 @@
 <meta name="description" content="A run-down street. Wipe any of it away and the painters come to put it back.">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: white; color: black; font: 16px/20px Arial, Helvetica, sans-serif; overscroll-behavior: none; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
-  canvas.held { cursor: grabbing; } canvas.wipe { cursor: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: default; user-select: none; -webkit-user-select: none; }
   .back { position: fixed; z-index: 2; top: 23px; left: 20px; color: inherit; text-decoration: none; text-shadow: 0 0 2px white, 0 0 4px white, 0 0 7px white; }
   .back:hover, .back:focus-visible { text-decoration: underline; }
-  .rubber { position: fixed; z-index: 1; left: 0; top: 0; width: 64px; height: 64px; margin: -52px 0 0 -14px; pointer-events: none; opacity: 0; transition: opacity .15s; will-change: transform; }
-  .rubber.on { opacity: 1; }
   .sorry { display: none; margin: 63px 20px; } .plain .sorry { display: block; }
 </style>
 </head>
 <body>
 
   <a class="back" href="index.html">Back</a>
-  <canvas id="city" role="img" aria-label="A worn street of patched-up buildings covered in graffiti and old posters, with a corner shop, an alley, scaffolding and a wine bar with people outside. Your cursor is an eraser. Whatever you wipe away, painters in white come to paint back: on foot, by bike, by van, on ladders and hanging from the roof."></canvas>
-  <svg class="rubber" viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(-38 32 32)"><rect x="6" y="22" width="52" height="22" rx="5" fill="#e98f93"/><path d="M34 22h19a5 5 0 0 1 5 5v12a5 5 0 0 1-5 5H34z" fill="#4c7cb5"/><path d="M11 22h42a5 5 0 0 1 5 5v2H6v-2a5 5 0 0 1 5-5z" fill="#fff" opacity=".35"/><path d="M6 37h52v2a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="#1c1c28" opacity=".14"/><rect x="6" y="22" width="52" height="22" rx="5" fill="none" stroke="#23222b" stroke-width="1.6"/></g></svg>
+  <canvas id="city" role="img" aria-label="A worn street of patched-up buildings covered in graffiti and old posters, with a corner shop, an alley, scaffolding, a wine bar with people outside, a party on one floor and traffic going by. Wipe a small part of a building away and painters in white come to paint it back: on foot, by bike, by van, on ladders, in a lift, through a balcony door or on a rope from the roof."></canvas>
   <p class="sorry">This page needs graphics that this browser has turned off.</p>
 
   <!-- The numbers to play with are at the top of city/city.js -->
-  <script type="module" src="city/city.js?v=5"></script>
+  <script type="module" src="city/city.js?v=6"></script>
 
 </body>
 </html>

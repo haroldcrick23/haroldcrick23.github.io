@@ -26,8 +26,9 @@ export function air(x, y, z, A, F) {                                     // five
 
 // ---------------------------------------------------------------- bodies
 const quatOf = (m, o) => basis([m[o], m[o + 1], m[o + 2]], [m[o + 4], m[o + 5], m[o + 6]], [m[o + 8], m[o + 9], m[o + 10]]);
-async function who(n) {
-  if (WHO[n]) return WHO[n]; const w = { n }; WHO[n] = w; const G = PH.who[n].G, q = new T.BufferGeometry(); for (const [k, s, nm] of [['p', 4], ['n', 4], ['u', 2, 1], ['j', 4], ['w', 4, 1]]) q.setAttribute(k, new T.BufferAttribute(PD[n + '.' + k], s, !!nm)); q.setIndex(new T.BufferAttribute(PD[n + '.f'], 1)); w.geo = q;
+const coming = {}; const who = n => coming[n] ||= dress(n);
+async function dress(n) {                                                  // name, or name#b: the same person in other clothes
+  const [nm0, look_] = n.split('#'), w = { n }; WHO[n] = w; n = nm0; const G = PH.who[n].G, q = new T.BufferGeometry(); for (const [k, s, nm] of [['p', 4], ['n', 4], ['u', 2, 1], ['j', 4], ['w', 4, 1]]) q.setAttribute(k, new T.BufferAttribute(PD[n + '.' + k], s, !!nm)); q.setIndex(new T.BufferAttribute(PD[n + '.f'], 1)); w.geo = q;
   w.rq = new Float32Array(NB * 4); w.rp = new Float32Array(NB * 3); w.off = new Float32Array(NB * 3); w.L = new Float32Array(NB);
   for (let i = 0; i < NB; i++) { const r = quatOf(G, i * 16); w.rq.set(r, i * 4); w.rp.set(G.slice(i * 16 + 12, i * 16 + 15), i * 3); }
   const rq = i => [...w.rq.subarray(i * 4, i * 4 + 4)], rp = i => [...w.rp.subarray(i * 3, i * 3 + 3)]; w.rqa = rq; w.rpa = rp;
@@ -37,7 +38,7 @@ async function who(n) {
     let g = [0, 0, 0, 1], p = [0, 0, 0]; for (let e = 0; e < 3; e++) { const o = [...w.off.subarray((m + e) * 3, (m + e) * 3 + 3)]; p = sum(p, qv(g, o)); g = qm(g, FIST(w.fem, f0 + 6 + e)); } p = sum(p, qv(g, [w.L[m + 2], 0, 0])); const s = dot(sum(p, f, -L), nn) > 0 ? 1 : -1;
     return { f, u, n: nn, pn: [nn[0] * s, nn[1] * s, nn[2] * s], L, fr: qc(basis(f, u, nn)) }; });
   const hc = qc(rq(5)); w.fwd = qv(hc, [0, 0, 1]); w.up = qv(hc, [0, 1, 0]); w.mouth = qv(hc, w.hip < .9 ? [0, .045, .098] : [0, .050, .116]); w.ear = [qv(hc, [.075, .095, .012]), qv(hc, [-.075, .095, .012])];
-  w.pic = C.flat(await C.picture('who/' + n + '.webp?v=3'), { aniso: 4 }); return w;
+  w.pic = C.flat(await C.picture('who/' + n + (look_ ? '_' + look_ : '') + '.webp?v=4'), { aniso: 4 }); return w;
 }
 const ready4 = s => new Float32Array(s);
 export class Body {
@@ -100,12 +101,13 @@ function take(m, q, t) {                                                 // one 
 // ---------------------------------------------------------------- things: what they hold, ride, climb
 export class Thing {
   constructor(n, { shade = true, pic = null } = {}) {
-    const h = TH.things[n]; if (!h) throw Error('no thing ' + n); this.n = n; this.mx = new T.Matrix4(); this.A = new Float32Array(15); this.F = new Float32Array([1, 1, 0]); if (!h.geo) { const q = new T.BufferGeometry(), at = (k, s, nm) => q.setAttribute(k, new T.BufferAttribute(TD[n + '.' + k], s, !!nm)); at('tp', 4); at('tn', 4, 1); at('tu', 2); at('ta', 4); at('tc', 4, 1); q.setIndex(new T.BufferAttribute(TD[n + '.i'], 1)); h.geo = q; }
-    const u = { uM: { value: this.mx }, uA: { value: this.A }, uF: { value: this.F }, uPic: { value: pic || Thing.pic || null } }; this.m = new T.Mesh(h.geo, C.mat(GL.thingV, GL.thingF, { side: T.DoubleSide }, u)); this.m.frustumCulled = false; this.m.matrixAutoUpdate = false; this.m.visible = false; scene.add(this.m); if (shade) { this.c = new T.Mesh(h.geo, C.mat(GL.thingV, GL.flatD, { side: T.DoubleSide }, u)); this.c.frustumCulled = false; this.c.matrixAutoUpdate = false; this.c.visible = false; casts.add(this.c); } this.p = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.want = true; this.fresh = true; this.k = [1, 1, 1];
+    const h = TH.things[n]; if (!h) throw Error('no thing ' + n); this.n = n; this.mx = new T.Matrix4(); this.A = new Float32Array(15); this.F = new Float32Array([1, 1, 0]); this.K = new T.Vector3(1, 1, 1); if (!h.geo) { const q = new T.BufferGeometry(), at = (k, s, nm) => q.setAttribute(k, new T.BufferAttribute(TD[n + '.' + k], s, !!nm)); at('tp', 4); at('tn', 4, 1); at('tu', 2); at('ta', 4); at('tc', 4, 1); q.setIndex(new T.BufferAttribute(TD[n + '.i'], 1)); h.geo = q; }
+    const u = { uM: { value: this.mx }, uA: { value: this.A }, uF: { value: this.F }, uK: { value: this.K }, uPic: { value: pic || Thing.pic || null } }; this.m = new T.Mesh(h.geo, C.mat(GL.thingV, GL.thingF, { side: T.DoubleSide }, u)); this.m.frustumCulled = false; this.m.matrixAutoUpdate = false; this.m.visible = false; scene.add(this.m); if (shade) { this.c = new T.Mesh(h.geo, C.mat(GL.thingV, GL.flatD, { side: T.DoubleSide }, u)); this.c.frustumCulled = false; this.c.matrixAutoUpdate = false; this.c.visible = false; casts.add(this.c); } this.p = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.want = true; this.fresh = true; this.k = [1, 1, 1];
   }
   set(p, q = this.q, k) { this.p = p; this.q = q; if (k) this.k = typeof k === 'number' ? [k, k, k] : k; this.mx.compose(V1.set(...p), Q1.set(...q), V2.set(...this.k)); if (this.fresh) { this.fresh = false; this.show(this.want); } return this; }
   light(p = this.p) { air(p[0], p[1], p[2], this.A, this.F); return this; }
-  as(b) { this.A.set(b.A); this.F[0] = b.F[0]; this.F[1] = b.F[1]; return this; }
+  paint(c) { this.K.set(...c.map(v => v ** 1.6)); return this; }
+  as(b) { this.A.set(b.A); this.F[0] = b.F[0]; this.F[1] = b.F[1]; const on = this.want !== false && !this.fresh && b.F[1] > .03; this.m.visible = on; if (this.c) this.c.visible = on; return this; }
   show(on) { this.want = on; on = on && !this.fresh; this.m.visible = on; if (this.c) this.c.visible = on; return this; }
   gone() { scene.remove(this.m); this.c && casts.remove(this.c); this.m.material.dispose(); this.c?.material.dispose(); }
 }
@@ -119,12 +121,16 @@ const PN = 220, puffs = []; let puffG; export function puff(p, { v = [0, .25, 0]
 function haze(dt) {
   let n = 0; for (const [x, y, z, a, sx, sz, k] of blobs) { blobG.attributes.i.setXYZW(n, x, y, z, a); blobG.attributes.s.setXYZW(n, sx, sz, k, 0); n++; } blobG.instanceCount = n; blobG.attributes.i.needsUpdate = blobG.attributes.s.needsUpdate = true; blobs.length = 0; n = 0;
   for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.t += dt; if (q.t > q.life) { puffs.splice(i, 1); continue; } if (q.g) { q.v[1] -= q.g * dt; for (let e = 0; e < 3; e++) q.p[e] += q.v[e] * dt; continue; } const d = Math.exp(-q.drag * dt); q.v[0] = q.v[0] * d + (Math.sin(q.t * 2.1 + q.r) * .05 + .02) * dt; q.v[1] = mix(.16, q.v[1], d); q.v[2] *= d; for (let e = 0; e < 3; e++) q.p[e] += q.v[e] * dt; }
-  puffs.sort((a, b) => a.p[2] - b.p[2]); for (const q of puffs) { const f = q.t / q.life; puffG.attributes.i.setXYZW(n, ...q.p, q.s + q.grow * Math.sqrt(q.t)); puffG.attributes.c.setXYZW(n, q.k * Math.min(1, q.t * 9) * (1 - f) * (1 - f), q.r, q.c, 0); n++; } puffG.instanceCount = n; puffG.attributes.i.needsUpdate = puffG.attributes.c.needsUpdate = true;
+  puffs.sort((a, b) => a.p[2] - b.p[2]); for (const q of puffs) { const f = q.t / q.life; puffG.attributes.i.setXYZW(n, ...q.p, q.s + q.grow * Math.sqrt(q.t)); puffG.attributes.c.setXYZW(n, q.g ? q.k * (1 - f * f * .6) : q.k * Math.min(1, q.t * 9) * (1 - f) * (1 - f), q.r, q.c, 0); n++; } puffG.instanceCount = n; puffG.attributes.i.needsUpdate = puffG.attributes.c.needsUpdate = true;
 }
 const quads = (n, a, V, F, order, o) => { const g = new T.InstancedBufferGeometry(); g.setAttribute('v', new T.BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2)); g.setIndex(new T.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1)); for (const k of a) g.setAttribute(k, new T.InstancedBufferAttribute(new Float32Array(n * 4), 4)); g.instanceCount = 0; const m = new T.Mesh(g, C.mat(V, F, { transparent: true, depthWrite: false, side: T.DoubleSide, ...o })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; scene.add(m); return g; };
 
 // ---------------------------------------------------------------- the shape of the ground
-export function ground(x, z) { if (x > -2.15 && x < .78 && z < -2.0) { const n = Math.floor((-z - 2.05) / .42) + 1; return clamp(n, 0, 6) * .167; } if (x > 15.4) return z > 5.05 ? -.14 : 0; if (x < -12.5) return z > frontz(x) + 3.0 + (x + 12.5) * .02 ? -.14 : 0; return z > 3.27 ? -.14 : 0; }
+export const across = (x, z) => Math.min(z, (x + 12.5) * .40674 + z * .91355, (27.3 - x) * .43837 + z * .89879);              // how far you are from the houses
+export function ground(x, z) {
+  if (x > -2.15 && x < .78 && z < -2.0) { const n = Math.floor((-z - 2.05) / .42) + 1; return clamp(n, 0, 6) * .167; } const d = across(x, z); if (d > 12.4) return 0;
+  if (x < 15) return d > 3.24 ? -.14 : 0; if (x < 24) return z > (x < 16.4 ? 3.2 + (x - 15) * 1.071 : x < 22.6 ? 4.7 : 4.7 - (x - 22.6) * .929) + .04 ? -.14 : 0;
+  if (x < 26.5) return x > 25.45 && z > 1.4 + (26.5 - x) * .981 && d < 3.04 ? 0 : -.14; return d > 3.04 ? -.14 : 0; }
 
 // ---------------------------------------------------------------- everyone, every frame
 export const folk = []; let VPM; const PL = new Float32Array(20);                       // is it in the picture?
@@ -136,11 +142,11 @@ export function plant(B, root) { for (const s of [0, 1]) { const f = B.at(s ? 50
 
 export async function start(c) {
   C = c; ({ T, scene, casts, U, GL, H } = c); V1 = new T.Vector3(); V2 = new T.Vector3(); Q1 = new T.Quaternion(); VPM = new T.Matrix4();
-  const [a, b, d] = await Promise.all([C.unzip('people.bin?v=3'), C.unzip('moves.bin?v=3'), C.unzip('things.bin?v=3')]); [PH, PD] = C.parts(a); [MH, MD] = C.parts(b); [TH, TD] = C.parts(d); PAR = PH.par; BODY = MH.body; FING = MH.fing;
+  const [a, b, d] = await Promise.all([C.unzip('people.bin?v=4'), C.unzip('moves.bin?v=4'), C.unzip('things.bin?v=4')]); [PH, PD] = C.parts(a); [MH, MD] = C.parts(b); [TH, TD] = C.parts(d); PAR = PH.par; BODY = MH.body; FING = MH.fing;
   KIDS = PAR.map((_, i) => { const o = []; for (let j = i + 1; j < NB; j++) { let p = PAR[j]; while (p > i) p = PAR[p]; if (p === i) o.push(j); } return o; });
   const hand = k => { const d = MD['hand.' + k], o = []; for (let i = 0; i < 30; i++) o.push(qn([d[i * 4], d[i * 4 + 1], d[i * 4 + 2], d[i * 4 + 3]])); return o; }, F = { m: hand('mfist'), f: hand('ffist') }, S = { m: hand('msoft'), f: hand('fsoft') }; FIST = (f, i) => (f ? F.f : F.m)[i]; SOFT = (f, i) => (f ? S.f : S.m)[i];
   [AX, AY, AZ] = H.air; AIR = C.D.air; Thing.pic = U.uArt.value; blobG = quads(BN, ['i', 's'], GL.blobV, GL.blobF, 1, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6 }); puffG = quads(PN, ['i', 'c'], GL.puffV, GL.puffF, 9, {});
-  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=5'), crew = await import('./crew.js?v=5'); await Promise.all([life.start(C), crew.start(C)]); C.alive = true;
+  C.every(all); C.people = { who, Body, Thing, folk, WHO, TH, puffs }; const life = await import('./life.js?v=6'), cars = await import('./cars.js?v=6'), crew = await import('./crew.js?v=6'); await Promise.all([life.start(C), crew.start(C), cars.start(C)]); C.alive = true;
 }
 export { who };
 export const moves = () => MH.clips;

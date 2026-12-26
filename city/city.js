@@ -1,13 +1,14 @@
-// cityscape: a street of mixed-up buildings. Your cursor is an eraser; painters put back what you wipe away.
+// cityscape: a street of mixed-up buildings. Wipe a bit away with your cursor and painters put it back.
 // ---- numbers to play with
-const ERASER = 34;            // size of the eraser on the screen, in pixels
+const ERASER = 13;            // how wide a wipe is, from its middle to its edge, in pixels
+const ENOUGH = 5200;          // how much you can wipe before the painters have to catch up, in square pixels
 const VIEW = 34;              // how wide the lens is, in degrees
 const CLOSEST = 4.5, FARTHEST = 40;   // how near and how far you can go, in metres
 const TURN = 0.95, UP = 0.42;         // how far you can walk round to the side, and look down from above
 import * as T from './three.js';
-import { GL } from './shaders.js?v=5';
+import { GL } from './shaders.js?v=6';
 
-const canvas = document.querySelector('#city'), rubber = document.querySelector('.rubber'), sorry = () => document.body.classList.add('plain');
+const canvas = document.querySelector('#city'), sorry = () => document.body.classList.add('plain');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t), PI = Math.PI;
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 
@@ -33,6 +34,9 @@ function flat(img, { alpha = true, mip = true, repeat = false, aniso = 4 } = {})
   const w = repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, w); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   const e = gl.getExtension('EXT_texture_filter_anisotropic'); if (e && mip && aniso > 1) gl.texParameterf(gl.TEXTURE_2D, e.TEXTURE_MAX_ANISOTROPY_EXT, aniso); img.close?.(); return own(t, new T.Texture());
 }
+function live(cv) {                                                       // a picture that keeps changing
+  const t = gl.createTexture(), set = () => { R.state.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); }; set(); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return { tex: own(t, new T.Texture()), set };
+}
 function stack(n, s, one) {                                              // many square pictures in one
   const t = gl.createTexture(), lv = Math.log2(s) + 1; R.state.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, lv, one ? gl.R8 : gl.RGBA8, s, s, n);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
@@ -42,7 +46,7 @@ function stack(n, s, one) {                                              // many
 }
 const TILES = 36, PROPS = 6, SMALL = phone, tiles = stack(TILES + PROPS, SMALL ? 512 : 1024), bumps = stack(TILES, 512, true);
 const two = i => String(i).padStart(2, '0');
-const [raw, light, wear, art, atlas] = await Promise.all([unzip('city.bin?v=3'), picture('light.webp?v=3', false), picture('wear.webp?v=3', false), picture('pictures.webp?v=3', false), get('atlas.json?v=3').then(r => r.json()),
+const [raw, light, wear, art, atlas] = await Promise.all([unzip('city.bin?v=4'), picture('light.webp?v=4', false), picture('wear.webp?v=4', false), picture('pictures.webp?v=3', false), get('atlas.json?v=3').then(r => r.json()),
   ...Array.from({ length: TILES + PROPS }, (_, i) => picture((SMALL ? 'small/' : 'tex/') + two(i) + '.webp?v=3').then(p => tiles.put(i, p))), ...Array.from({ length: TILES }, (_, i) => picture('tex/h' + two(i) + '.webp?v=3').then(p => bumps.put(i, p)))]);
 tiles.done(); bumps.done();
 const [H, D] = parts(raw), [MW, MH] = H.mask, G = {}; H.groups.forEach(g => { G[g.i] = g; g.m = new T.Matrix4().fromArray(g.M); g.inv = g.m.clone().invert(); });
@@ -79,7 +83,7 @@ function dry(t) { if (t - dryAt < .12) return; dryAt = t; for (let n = dryers.le
 // ---------------------------------------------------------------- materials
 const S = 2048, shT = new T.WebGLRenderTarget(S, S, { depthBuffer: true }); shT.depthTexture = new T.DepthTexture(S, S, T.UnsignedIntType); shT.depthTexture.compareFunction = T.LessEqualCompare; shT.depthTexture.minFilter = shT.depthTexture.magFilter = T.LinearFilter;
 const sun = new T.Vector3().fromArray(H.sun), shC = new T.OrthographicCamera(-25, 25, 15, -15, 1, 90), shM = new T.Matrix4(); shC.position.set(5, 5, 3).addScaledVector(sun, 40); shC.up.set(0, 1, 0); shC.lookAt(5, 5, 3); shC.updateMatrixWorld(); shC.updateProjectionMatrix(); shM.multiplyMatrices(shC.projectionMatrix, shC.matrixWorldInverse);
-export const U = { uT: { value: 0 }, uEye: { value: cam.position }, uSun: { value: sun }, uMask: { value: mask }, uNoise: { value: noise }, uMS: { value: new T.Vector2(MW / 32, MH / 32) }, gU: { value: gU }, gV: { value: gV }, uTile: { value: tiles.tex }, uBump: { value: bumps.tex }, uLight: { value: flat(light, { mip: false }) }, uWear: { value: flat(wear, { mip: false }) }, uArt: { value: flat(art, { aniso: 6 }) }, uShade: { value: shT.depthTexture }, uShM: { value: shM }, uPx: { value: 1 } };
+export const U = { uT: { value: 0 }, uEye: { value: cam.position }, uSun: { value: sun }, uMask: { value: mask }, uNoise: { value: noise }, uMS: { value: new T.Vector2(MW / 32, MH / 32) }, gU: { value: gU }, gV: { value: gV }, uTile: { value: tiles.tex }, uBump: { value: bumps.tex }, uLight: { value: flat(light, { mip: false }) }, uWear: { value: flat(wear, { mip: false }) }, uArt: { value: flat(art, { aniso: 6 }) }, uShade: { value: shT.depthTexture }, uShM: { value: shM }, uBall: { value: new T.Vector3(...(H.marks.find(m => m.n === 'party')?.x.ball || [0, 0, 0])) }, uPx: { value: 1 } };
 const mat = (v, f, o = {}, u = {}) => new T.RawShaderMaterial({ glslVersion: T.GLSL3, vertexShader: v, fragmentShader: f, uniforms: Object.assign({}, U, u), ...o });
 const scene = new T.Scene(), over = new T.Scene(); for (const s of [scene, over]) s.matrixAutoUpdate = false;
 const attr = (a, n, norm) => new T.BufferAttribute(a, n, norm), add = (o, s = scene) => { o.matrixAutoUpdate = false; s.add(o); return o; };
@@ -88,12 +92,11 @@ for (const g of H.groups) if (g.count) { const q = new T.BufferGeometry(); for (
 const loose = (d, n, names, i) => { const q = new T.BufferGeometry(), c = d.length / n; let o = 0; for (const [k, s] of names) { const a = new Float32Array(c * s); for (let j = 0; j < c; j++) for (let e = 0; e < s; e++) a[j * s + e] = d[j * n + o + e]; q.setAttribute(k, attr(a, s)); o += s; } if (i) q.setIndex(attr(i, 1)); return q; };
 const deco = add(new T.Mesh(loose(D.dec, H.dec[1], [['p', 3], ['n', 3], ['u', 2], ['l', 4], ['w', 1], ['g', 1], ['c', 4]], D.deci), mat(GL.decoV, GL.decoF, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }))); deco.frustumCulled = false; deco.renderOrder = 2;
 const panes = add(new T.Mesh(loose(D.pane, H.pane[1], [['p', 3], ['ax', 3], ['ay', 3], ['q', 2], ['r', 4], ['s', 2], ['g', 1], ['l', 4]], D.panei), mat(GL.paneV, GL.paneF, { transparent: true, side: T.DoubleSide }))); panes.frustumCulled = false; panes.renderOrder = 6;
-{ const q = new T.BufferGeometry(); q.setAttribute('p', attr(D.lp, 4)); q.setAttribute('g', attr(D.lg, 2)); q.setAttribute('d', attr(D.ld, 1)); q.setDrawRange(0, H.line); const l = add(new T.LineSegments(q, mat(GL.lineV, GL.lineF, { transparent: true, depthWrite: false }))); l.frustumCulled = false; l.renderOrder = 7; }
 
 // ---------------------------------------------------------------- where you stand
 const aim = { x: 4.2, y: 7.9, d: 33, yaw: 0, pit: .02 }, now = { ...aim }, vel = { x: 0, y: 0 }; let W = 1, Hh = 1, mx = 0, my = 0, px = 0, py = 0, intro = 0;
 const LIM = { x0: -17, x1: 31, y0: 1.2, y1: 15 };
-function hold(a) { a.d = clamp(a.d, CLOSEST, FARTHEST); const s = (a.d - CLOSEST) / (FARTHEST - CLOSEST); a.x = clamp(a.x, LIM.x0 + s * 9, LIM.x1 - s * 11); a.y = clamp(a.y, LIM.y0 + s * 5.2, LIM.y1 - s * 5); a.yaw = clamp(a.yaw, -TURN, TURN); a.pit = clamp(a.pit, -.16, UP); }
+function hold(a) { a.d = clamp(a.d, CLOSEST, FARTHEST); const s = (a.d - CLOSEST) / (FARTHEST - CLOSEST); a.x = clamp(a.x, LIM.x0 + s * 9, LIM.x1 - s * 11); a.y = clamp(a.y, LIM.y0 + s * 5.2, LIM.y1 - s * 5); a.yaw = clamp(a.yaw, -TURN, TURN); a.pit = clamp(a.pit, -.16, UP); for (let i = 0; i < 40; i++) { const c = Math.cos(a.pit) * a.d, x = a.x + Math.sin(a.yaw) * c, z = .8 + Math.cos(a.yaw) * c, L = (x + 12.5) * .40674 + z * .91355, Q = (27.3 - x) * .43837 + z * .89879; if (Math.min(L, Q) > 4.2 || Math.abs(a.yaw) < .02) break; a.yaw *= .965; } }
 function place(a) { const y = a.yaw + px * .035, p = a.pit + py * .02, c = Math.cos(p); cam.position.set(a.x + Math.sin(y) * c * a.d, Math.max(.75, a.y + Math.sin(p) * a.d), .8 + Math.cos(y) * c * a.d); cam.lookAt(a.x, a.y, .8); cam.updateMatrixWorld(); }
 function size() { W = innerWidth; Hh = innerHeight; R.setPixelRatio(ratio); R.setSize(W, Hh, false); cam.aspect = W / Hh; const f = VIEW * PI / 180; cam.fov = VIEW; if (cam.aspect < 1.3) cam.fov = 2 * Math.atan(Math.tan(f / 2) * Math.min(1.5, 1.3 / cam.aspect)) * 180 / PI; cam.updateProjectionMatrix(); U.uPx.value = ratio; }
 addEventListener('resize', size); size();
@@ -115,41 +118,36 @@ function strike() {                                                       // fir
 }
 let spin = 0; const RIM = [[0, 0]]; for (let i = 0; i < 5; i++) RIM.push([i * PI * .4, .45]); for (let i = 0; i < 9; i++) RIM.push([i * PI / 4.5, .84]);
 export const wiped = [];                                                   // everything rubbed out since the painters last looked
-let last = null; const crumbs = [];
+let last = null, spent = 0, shut = false;                                   // shut: you have wiped enough, wait until it is painted again
+const rest = () => { if (spent && !(CITY.left?.() ?? 0) && !wiped.length && mode !== 'wipe') { spent = 0; shut = false; } };
 function wipe(X, Y) {
+  if (shut) return false;
   const hits = new Map(), side = []; let c0 = null;
   spin += 2.4; RIM.forEach(([a, b], i) => { ray(X + Math.cos(a + spin) * b * ERASER, Y + Math.sin(a + spin) * b * ERASER); const h = strike(); if (!h) return; if (!i) c0 = h; h.nz = d3.x * G[h.g].m.elements[8] + d3.z * G[h.g].m.elements[10]; if (h.nz > -.55) return side.push(h); const k = h.g + ':' + Math.round(h.z / .35); if (!hits.has(k)) hits.set(k, h); });
   ray(X, Y); const pxm = 2 * Math.tan(cam.fov * PI / 360) / Hh, next = new Map(); let got = 0;
   const note = (g, x0, y0, x1, y1, r, z, c) => { if (c > .0005) { got += c; wiped.push({ g, x0: Math.min(x0, x1) - r, x1: Math.max(x0, x1) + r, y0: Math.min(y0, y1) - r, y1: Math.max(y0, y1) + r, z }); } };
   for (const [k, h] of hits) {
-    const g = G[h.g]; lo.copy(o3).applyMatrix4(g.inv); ld.copy(d3).transformDirection(g.inv); const t = (h.z - lo.z) / ld.z, x = lo.x + ld.x * t, y = lo.y + ld.y * t, r = clamp(ERASER * pxm * t, .10, 1.6), p = last?.get(k); if (!(Math.abs(t - h.t) < 1.6)) { side.push(h); continue; } next.set(k, { x, y });
+    const g = G[h.g]; lo.copy(o3).applyMatrix4(g.inv); ld.copy(d3).transformDirection(g.inv); const t = (h.z - lo.z) / ld.z, x = lo.x + ld.x * t, y = lo.y + ld.y * t, r = clamp(ERASER * pxm * t,   .06, 1.6), p = last?.get(k); if (!(Math.abs(t - h.t) < 1.6)) { side.push(h); continue; } next.set(k, { x, y });
     note(h.g, p ? p.x : x, p ? p.y : y, x, y, r, h.z, rub(h.g, p ? p.x : x, p ? p.y : y, x, y, r, 0, .62, .93));
   }
-  for (const h of side) { const r = clamp(ERASER * pxm * h.t, .10, 1.6) * .42; note(h.g, h.x, h.y, h.x, h.y, r, h.z, rub(h.g, h.x, h.y, h.x, h.y, r, 0, .5, .93)); }
-  last = next; if (c0 && got > .002) for (let i = 0; i < Math.min(5, 1 + got * 14); i++) crumbs.length < 160 && drop(c0, ERASER * pxm * c0.t); return !!hits.size;
+  for (const h of side) { const r = clamp(ERASER * pxm * h.t, .06, 1.6) * .6; note(h.g, h.x, h.y, h.x, h.y, r, h.z, rub(h.g, h.x, h.y, h.x, h.y, r, 0, .5, .93)); }
+  last = next; if (c0) spent += got / (pxm * c0.t) ** 2; if (spent > ENOUGH) { shut = true; last = null; } return !!hits.size;
 }
 
-// eraser crumbs that fall to the ground
-const CN = 160, cq = new T.InstancedBufferGeometry(); cq.setAttribute('v', attr(new Float32Array([-1, -.42, 1, -.42, 1, .42, -1, .42]), 2)); cq.setIndex(attr(new Uint16Array([0, 1, 2, 0, 2, 3]), 1)); const cp = new T.InstancedBufferAttribute(new Float32Array(CN * 4), 4), cc = new T.InstancedBufferAttribute(new Float32Array(CN * 4), 4); cq.setAttribute('i', cp); cq.setAttribute('c', cc); cq.instanceCount = 0; const crumbO = add(new T.Mesh(cq, mat(GL.crumbV, GL.crumbF, { side: T.DoubleSide, transparent: true }))); crumbO.frustumCulled = false; crumbO.renderOrder = 8;
-function drop(h, r) { const a = Math.random() * 6.28, q = Math.sqrt(Math.random()) * r, p = v3.set(h.x + Math.cos(a) * q, h.y + Math.sin(a) * q, h.z + .05).applyMatrix4(G[h.g].m); crumbs.push({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - .5) * .8, vy: Math.random() * .7, vz: .35 + Math.random() * .9, r: Math.random() * 6, w: (Math.random() - .5) * 16, s: .010 + Math.random() * .014, k: Math.random(), t: 0 }); }
-function crumble(dt) { let n = 0; for (let i = crumbs.length - 1; i >= 0; i--) { const c = crumbs[i]; c.t += dt; if (c.t > 7) { crumbs.splice(i, 1); continue; } const fl = c.z > 3.3 && c.x > -9 && c.x < 15 ? -.13 : .01; if (c.y > fl) { c.vy -= 6.5 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.r += c.w * dt; if (c.y <= fl) { if (c.vy < -1.2) { c.vy *= -.22; c.vx *= .5; c.vz *= .5; c.w *= .4; c.y = fl + .004; } else c.y = fl; } } } for (const c of crumbs) { if (n >= CN) break; const f = c.t > 6 ? 7 - c.t : 1; cp.setXYZW(n, c.x, c.y + .012, c.z, c.r); cc.setXYZW(n, c.s, c.k, f, 0); n++; } cq.instanceCount = n; cp.needsUpdate = cc.needsUpdate = n > 0; crumbO.visible = n > 0; }
-
 // ---------------------------------------------------------------- hands: wipe on the buildings, look around everywhere else
-const ptr = new Map(); let mode = '', turnFrom = null, pinch = null, over_ = false, moved = 0;
+const ptr = new Map(); let mode = '', turnFrom = null, pinch = null;
 const at = e => { mx = e.clientX; my = e.clientY; };
-const show = on => { over_ = on; canvas.classList.toggle('wipe', on); rubber.classList.toggle('on', on && !phone); };
-function hover() { if (mode || phone || !ready) return; ray(mx, my); show(!!strike()); }
 canvas.addEventListener('pointerdown', e => {
   at(e); try { canvas.setPointerCapture(e.pointerId); } catch {} ptr.set(e.pointerId, [e.clientX, e.clientY]); if (!ready) return;
   if (ptr.size === 2) { const [a, b] = [...ptr.values()]; mode = 'pinch'; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; last = null; return; }
-  if (ptr.size > 2) return; ray(mx, my); if (e.button === 0 && !e.shiftKey && strike()) { mode = 'wipe'; last = null; show(true); wipe(mx, my); } else { mode = 'turn'; turnFrom = [mx, my, aim.yaw, aim.pit]; show(false); canvas.classList.add('held'); }
+  if (ptr.size > 2) return; ray(mx, my); if (e.button === 0 && !e.shiftKey && strike()) { mode = 'wipe'; last = null; wipe(mx, my); } else { mode = 'turn'; turnFrom = [mx, my, aim.yaw, aim.pit]; }
 });
 canvas.addEventListener('pointermove', e => {
   if (ptr.has(e.pointerId)) ptr.set(e.pointerId, [e.clientX, e.clientY]);
   if (mode === 'pinch' && ptr.size >= 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, m = mpp(); aim.d *= pinch.d / d; aim.x -= (x - pinch.x) * m; aim.y += (y - pinch.y) * m; pinch = { d, x, y }; hold(aim); return; }
   at(e); if (mode === 'wipe') { for (const c of (e.getCoalescedEvents?.() || []).concat(e)) wipe(c.clientX, c.clientY); } else if (mode === 'turn') { aim.yaw = turnFrom[2] - (mx - turnFrom[0]) / W * 2.1; aim.pit = turnFrom[3] + (my - turnFrom[1]) / Hh * 1.1; hold(aim); }
 });
-const up = e => { ptr.delete(e.pointerId); if (mode === 'pinch' && ptr.size) return; mode = ''; last = null; canvas.classList.remove('held'); hover(); }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { if (!mode) show(false); }); canvas.addEventListener('contextmenu', e => e.preventDefault());
+const up = e => { ptr.delete(e.pointerId); if (mode === 'pinch' && ptr.size) return; mode = ''; last = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('contextmenu', e => e.preventDefault());
 const mpp = () => 2 * Math.tan(cam.fov * PI / 360) * aim.d / Hh;                                                            // metres in a pixel, at the wall
 function zoom(f, X, Y) { const d0 = aim.d; aim.d = clamp(aim.d * f, CLOSEST, FARTHEST); const k = 1 - aim.d / d0, m = 2 * Math.tan(cam.fov * PI / 360) * d0 / Hh; aim.x += (X - W / 2) * m * k; aim.y -= (Y - Hh / 2) * m * k; hold(aim); }
 let coarse = 0;
@@ -161,21 +159,20 @@ const keys = new Set(); addEventListener('keydown', e => { if (/^(Arrow|[wasd+\-
 function walk(dt) { if (!keys.size) return; const s = dt * (2.2 + aim.d * .42), k = (...n) => n.some(q => keys.has(q)); aim.x += (k('ArrowRight', 'd') - k('ArrowLeft', 'a')) * s; aim.y += (k('ArrowUp', 'w') - k('ArrowDown', 's')) * s; aim.d *= Math.exp((k('-') - k('+', '=')) * dt * 1.4); hold(aim); }
 
 // ---------------------------------------------------------------- the street gets painted when you arrive: wide rollers, building by building
-const strokes = []; for (const g of LAY) { const w = g.hi[0] - g.lo[0], h = g.hi[1] - g.lo[1], r = g.i >= 16 ? .9 : .95, n = Math.ceil(w / (r * 1.55)), c = v3.set((g.lo[0] + g.hi[0]) / 2, 0, 0).applyMatrix4(g.m).x; for (let i = 0; i < n; i++) { const x = g.lo[0] + (i + .5) * w / n, f = i % 2, X = v3.set(x, 0, 0).applyMatrix4(g.m).x; strokes.push({ g: g.i, x, r, y0: f ? g.hi[1] + r : g.lo[1] - r, y1: f ? g.lo[1] - r : g.hi[1] + r, t0: .5 + Math.abs(X - 4) * .055 + (i % 3) * .10 + (g.i >= 16 ? .25 : 0), T: .75 + h * .035, u: 0 }); } }
+const strokes = []; for (const g of LAY) { const w = g.hi[0] - g.lo[0], h = g.hi[1] - g.lo[1], r = g.i >= 16 ? .9 : .95, n = Math.ceil(w / (r * 1.55));  for (let i = 0; i < n; i++) { const x = g.lo[0] + (i + .5) * w / n, f = i % 2, X = v3.set(x, 0, 0).applyMatrix4(g.m).x; strokes.push({ g: g.i, x, r, y0: f ? g.hi[1] + r : g.lo[1] - r, y1: f ? g.lo[1] - r : g.hi[1] + r, t0: .5 + Math.abs(X - 4) * .055 + (i % 3) * .10 + (g.i >= 16 ? .25 : 0), T: .75 + h * .035, u: 0 }); } }
 function paintIn(t) { let busy = false; for (const s of strokes) { if (s.u >= 1) continue; busy = true; if (t < s.t0) continue; const u = Math.min(1, (t - s.t0) / s.T), a = s.y0 + (s.y1 - s.y0) * ease(s.u), b = s.y0 + (s.y1 - s.y0) * ease(u); rub(s.g, s.x, a, s.x, b, s.r, 1, .86); s.u = u; } if (!busy) for (const g of LAY) { const [x, y, w, h] = g.r; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) M[(j * MW + i) * 2] = 255; dryers.push([x, y, x + w, y + h, 0]); touch(x, y, x + w, y + h); } return !busy; }
 
 // ---------------------------------------------------------------- run
 let ready = false, t0 = 0, tp = 0, clock = 0, slow = 0, fast = 0; const jobs = []; export const every = f => jobs.push(f);
 function frame(dt) {
-  clock += dt; U.uT.value = clock; if (!ready && paintIn(clock)) { ready = true; hover(); }
+  clock += dt; U.uT.value = clock; if (!ready && paintIn(clock)) { ready = true; }
   walk(dt); const k = 1 - Math.exp(-dt * 9), kp = 1 - Math.exp(-dt * 3); for (const q in now) now[q] = mix(now[q], aim[q], k); const f = mode === 'wipe' ? 0 : 1; if (f && !phone) { px = mix(px, (mx / W - .5) * 2, kp); py = mix(py, (my / Hh - .5) * 2, kp); } place(now);
-  if (over_ && !phone) rubber.style.transform = `translate(${mx}px,${my}px)${mode === 'wipe' ? ` rotate(${Math.sin(clock * 38) * 5}deg)` : ''}`;
-  for (const j of jobs) j(dt, clock); crumble(dt); dry(clock); send(); window.QUIET || draw();
+  for (const j of jobs) j(dt, clock); rest(); dry(clock); send(); window.QUIET || draw();
 }
 export const casts = new T.Scene(); casts.matrixAutoUpdate = false;
 function draw() { R.setRenderTarget(shT); R.clear(); casts.children.length && R.render(casts, shC); R.setRenderTarget(null); R.clear(); R.render(scene, cam); }
 function loop(t) { requestAnimationFrame(loop); if (window.STILL) { tp = t; return; } const dt = Math.min(.05, (t - tp) / 1000 || .016); tp = t; frame(dt);
   if (clock > 5 && !document.hidden) { if (dt > .0225) slow++; else if (dt < .0178) fast++; if (slow + fast > 90) { if (slow > 40 && ratio > 1.2) { ratio = Math.max(1.2, ratio - .2); size(); } slow = fast = 0; } } }
-window.CITY = { every, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, crumbs, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, finish() { for (const s of strokes) s.t0 = -9; paintIn(99); paintIn(99); ready = true; send(); } };
+window.CITY = { every, live, unzip, picture, parts, flat, get, rub, dryers, FZ, MW, MH, clamp, mix, ease, get mode() { return mode; }, get busy() { return !!mode; }, T, R, U, scene, cam, aim, now, place, frame, draw, M, G, H, D, rub, wipe, send, wipeEnd() { last = null; }, strike, ray, front, wiped, hold, casts, mat, GL, attr, add, touch, wetPatch, LAY, get shut() { return shut; }, get spent() { return spent; }, get clock() { return clock; }, set clock(v) { clock = v; }, get ready() { return ready; }, finish() { for (const s of strokes) s.t0 = -9; paintIn(99); paintIn(99); ready = true; send(); } };
 place(now); requestAnimationFrame(t => { tp = t; loop(t); });
-import('./people.js?v=5').then(m => m.start(window.CITY)).catch(e => console.error(e));
+import('./people.js?v=6').then(m => m.start(window.CITY)).catch(e => console.error(e));
